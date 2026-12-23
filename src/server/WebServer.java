@@ -15,6 +15,7 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.SQLException;
 import lecturer.Lecturer;
 import student.Student;
 
@@ -32,7 +33,7 @@ public class WebServer implements HttpHandler {
     }
 
     
-    private Path findRoot() {
+    public static Path findRoot() {
         Path here = Path.of("").toAbsolutePath();
         Path[] choices = {here, here.getParent(), here.resolve("STUDENT-CONSULTATION-BOOKING-SYSTEM")};
         for (Path p : choices) {
@@ -74,6 +75,10 @@ public class WebServer implements HttpHandler {
         } catch (AppException e) {                       // expected problems: wrong password, slot taken, ...
             status = e.getStatus();
             out = Json.error(e.getMessage());
+        } catch (SQLException e) {                       // database problem
+            e.printStackTrace();
+            status = 500;
+            out = Json.error("Database error.");
         } catch (RuntimeException e) {                   // unexpected bug
             e.printStackTrace();
             status = 500;
@@ -83,7 +88,7 @@ public class WebServer implements HttpHandler {
     }
 
      
-    private String route(HttpExchange ex, String method, String[] p, String body) throws AppException {
+    private String route(HttpExchange ex, String method, String[] p, String body) throws AppException, SQLException {
         String name = p[0];
 
         if (name.equals("login") && method.equals("POST")) {
@@ -135,7 +140,7 @@ public class WebServer implements HttpHandler {
         throw new AppException(404, "Not found.");
     }
 
-    private String doAction(User me, int id, String action, String text) throws AppException {
+    private String doAction(User me, int id, String action, String text) throws AppException, SQLException {
         if (action.equals("cancel")) {
             bookingService.cancel(me, id);
         } else if (action.equals("approve")) {

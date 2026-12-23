@@ -4,25 +4,24 @@ import common.Json;
 import common.JsonSerializable;
 
 public class Slot implements JsonSerializable, Comparable<Slot> {
-    private static int nextId = 1;      // static: one counter shared by all slots
-
     private int id;
     private String subjectCode;
     private String lecturerId;
     private String date;                // yyyy-MM-dd
     private String startTime;           // HH:mm
     private String endTime;             // HH:mm
-    private String status;              // Available or Booked
+    private String status;              // Available, Booked or Deleted
 
-    public Slot(String subjectCode, String lecturerId, String date, String startTime, String endTime) {
-        this.id = nextId;
-        nextId++;
+    // The id comes from the database (AUTO_INCREMENT)
+    public Slot(int id, String subjectCode, String lecturerId, String date, String startTime, String endTime,
+                String status) {
+        this.id = id;
         this.subjectCode = subjectCode;
         this.lecturerId = lecturerId;
         this.date = date;
         this.startTime = startTime;
         this.endTime = endTime;
-        this.status = "Available";
+        this.status = status;
     }
 
     public int getId() {

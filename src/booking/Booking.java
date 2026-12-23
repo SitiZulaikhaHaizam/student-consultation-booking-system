@@ -7,8 +7,6 @@ import java.util.ArrayList;
 import student.Student;
 
 public class Booking implements JsonSerializable {
-    private static int nextId = 1;
-
     private int id;
     private Slot slot;                          // the booked slot
     private Subject subject;
@@ -21,10 +19,9 @@ public class Booking implements JsonSerializable {
     private String reason;                      // rejection reason
     private ArrayList<GroupMember> members;
 
+    // New booking made by a student. The id is set after the database saves it.
     public Booking(Slot slot, Subject subject, Student student, String meetingMode, String groupMode,
                    String topic, ArrayList<GroupMember> members) {
-        this.id = nextId;
-        nextId++;
         this.slot = slot;
         this.subject = subject;
         this.student = student;
@@ -37,8 +34,26 @@ public class Booking implements JsonSerializable {
         this.reason = "";
     }
 
+    // Existing booking read from the database (constructor overloading)
+    public Booking(int id, Slot slot, Subject subject, Student student, String meetingMode, String groupMode,
+                   String topic, ArrayList<GroupMember> members, String status, String note, String reason) {
+        this(slot, subject, student, meetingMode, groupMode, topic, members);
+        this.id = id;
+        this.status = status;
+        if (note != null) {             // empty (NULL) in the database until the lecturer approves
+            this.note = note;
+        }
+        if (reason != null) {
+            this.reason = reason;
+        }
+    }
+
     public int getId() {
         return id;
+    }
+
+    public void setId(int id) {
+        this.id = id;
     }
 
     public Slot getSlot() {
@@ -51,6 +66,30 @@ public class Booking implements JsonSerializable {
 
     public String getMeetingMode() {
         return meetingMode;
+    }
+
+    public String getGroupMode() {
+        return groupMode;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public String getNote() {
+        return note;
+    }
+
+    public String getReason() {
+        return reason;
+    }
+
+    public ArrayList<GroupMember> getMembers() {
+        return members;
     }
 
     private static AppException notAllowed() {

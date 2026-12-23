@@ -28,11 +28,13 @@ The system allows students to view available consultation slots, submit consulta
 - Student views and cancels bookings (filter by status)
 - Lecturer views booking requests, approves (with location/link) or rejects (with reason), and marks as completed
 - Double booking prevention
+- Data saved in an SQL database (H2), so it is still there after a restart
+- Passwords saved as SHA-256 hash
 
-Not yet in Version 1: email notifications and reminders, edit slot, 30-minute auto logout, password hashing, real database connection.
+Not yet in Version 1: email notifications and reminders, edit slot, 30-minute auto logout.
 
 ## Technology
-Java (object-oriented, built-in `HttpServer`, no framework), HTML, CSS, JavaScript (Fetch API, JSON). Version 1 keeps data in memory using `ArrayList`. `database/database.sql` is the MySQL design for the next version.
+Java (object-oriented, built-in `HttpServer`, no framework), HTML, CSS, JavaScript (Fetch API, JSON). Data is saved in an **H2** SQL database through JDBC. H2 is a relational database written in Java, so there is no database server to install: it only needs `lib/h2-2.4.240.jar`. All SQL is in `src/data/Database.java`, and the 6 tables are in `database/database.sql`. The same tables also work in MySQL.
 
 # How to run
 Requires JDK 17 or newer.
@@ -48,7 +50,11 @@ Then open **http://localhost:3000** in the browser (do not use Live Server). Kee
 | Student | 304930 | abc123  |
 | Lecturer| 123456 | lect123 |
 
-Data is reset every time the server restarts.
+# Database
+- The tables and sample data are created automatically on the first run.
+- The data is saved in the user's home folder, in the file `scbs.mv.db` (Windows: `C:\Users\<name>\scbs.mv.db`).
+- To view the tables while the system is running, open **http://localhost:8082**, set JDBC URL to `jdbc:h2:~/scbs`, User Name to `sa`, leave the password empty and click **Connect**.
+- To start again with new sample data, stop the system, delete `scbs.mv.db` and run again.
 
 # Folder structure
 ```
@@ -63,9 +69,10 @@ STUDENT-CONSULTATION-BOOKING-SYSTEM/
 │   ├── lecturer/              Lecturer, lecturer.js (slot management, requests)
 │   ├── booking/               Subject, Slot, GroupMember, Booking, BookingService, booking.js
 │   ├── common/                AppException, JsonSerializable, Json
-│   ├── data/                  Database (in-memory ArrayLists + sample data)
+│   ├── data/                  Database (SQL connection, all queries, sample data)
 │   └── server/                WebServer (API and file serving)
-├── database/database.sql
+├── lib/h2-2.4.240.jar         H2 database (JDBC driver)
+├── database/database.sql      CREATE TABLE for the 6 tables
 ├── assets/ (css, js, images)
 └── documentation/D3/
 ```

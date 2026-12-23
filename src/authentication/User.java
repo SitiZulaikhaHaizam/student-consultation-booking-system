@@ -4,19 +4,23 @@ import booking.Booking;
 import booking.Subject;
 import common.Json;
 import common.JsonSerializable;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.HexFormat;
 
 
 public abstract class User implements JsonSerializable {
     private String id;
-    private String password;
+    private String passwordHash;
     private String name;
     private String email;
     private ArrayList<Subject> subjects = new ArrayList<>();
 
-    public User(String id, String password, String name, String email) {
+    public User(String id, String passwordHash, String name, String email) {
         this.id = id;
-        this.password = password;
+        this.passwordHash = passwordHash;
         this.name = name;
         this.email = email;
     }
@@ -34,7 +38,18 @@ public abstract class User implements JsonSerializable {
     }
 
     public boolean checkPassword(String input) {
-        return password.equals(input);
+        return passwordHash.equals(hash(input));
+    }
+
+    // Change a password into a SHA-256 code. The code cannot be changed back into the password.
+    public static String hash(String text) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] code = md.digest(text.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(code);
+        } catch (NoSuchAlgorithmException e) {
+            throw new RuntimeException(e);
+        }
     }
 
     public void addSubject(Subject subject) {

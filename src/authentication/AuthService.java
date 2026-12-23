@@ -3,6 +3,7 @@ package authentication;
 import common.AppException;
 import data.Database;
 import java.security.SecureRandom;
+import java.sql.SQLException;
 import java.util.ArrayList;
 
 // Login, logout and checking who is logged in.
@@ -14,7 +15,7 @@ public class AuthService {
         this.db = db;
     }
 
-    public Session login(String id, String password) throws AppException {
+    public Session login(String id, String password) throws AppException, SQLException {
         if (id.isEmpty() || password.isEmpty()) {
             throw new AppException(400, "Please enter your ID and password.");
         }

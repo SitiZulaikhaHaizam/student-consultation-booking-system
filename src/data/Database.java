@@ -3,92 +3,352 @@ package data;
 import authentication.Session;
 import authentication.User;
 import booking.Booking;
+import booking.GroupMember;
 import booking.Slot;
 import booking.Subject;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import lecturer.Lecturer;
+import org.h2.tools.Server;
 import student.Student;
 
- 
+// All SQL is in this class. Other classes call these methods and never write SQL.
+//   SELECT                 -> executeQuery()  returns a ResultSet (the rows)
+//   INSERT/UPDATE          -> executeUpdate() returns how many rows changed
+//   ? in the SQL           -> filled by setString()/setInt(), safe from SQL injection
 public class Database {
-    private ArrayList<User> users = new ArrayList<>();
-    private ArrayList<Subject> subjects = new ArrayList<>();
-    private ArrayList<Slot> slots = new ArrayList<>();
-    private ArrayList<Booking> bookings = new ArrayList<>();
-    private ArrayList<Session> sessions = new ArrayList<>();
+    // H2 database, saved in the user's home folder as scbs.mv.db
+    // WRITE_DELAY=0: save to disk at every commit, so no data is lost if the program is stopped suddenly
+    private static final String URL = "jdbc:h2:~/scbs;MODE=MySQL;WRITE_DELAY=0";
+    private static final String USER = "sa";
+    private static final String PASSWORD = "";
 
-     
-    public Database() {
-        Lecturer lecturer = new Lecturer("123456", "lect123", "Dr. Nurul Huda Ahmad", "huda@uum.edu.my");
-        Student student = new Student("304930", "abc123", "Annur Najwa Maisarah", "najwa@student.uum.edu.my");
-        users.add(student);
-        users.add(lecturer);
+    private Connection con;
+    private ArrayList<Session> sessions = new ArrayList<>();    // who is logged in now (not saved)
 
-        addSubject("STIW2014", "Web Application Development", lecturer, student);
-        addSubject("STID1103", "Computer Applications", lecturer, student);
-        addSubject("STID1013", "Programming I", lecturer, student);
+    public Database(Path root) throws SQLException, IOException {
+        con = DriverManager.getConnection(URL, USER, PASSWORD);
+
+        // Create the 6 tables (only if they do not exist yet)
+        String script = Files.readString(root.resolve("database/database.sql"));
+        Statement st = con.createStatement();
+        st.execute(script);
+        st.close();
+
+        if (findUser("304930") == null) {       // first run only: the tables are still empty
+            addSampleData();
+        }
+    }
+
+    // Opens the H2 web page at http://localhost:8082 to view the tables
+    public void startConsole() {
+        try {
+            Server.createWebServer("-webPort", "8082").start();
+            System.out.println("Database tables: http://localhost:8082  (JDBC URL: jdbc:h2:~/scbs , User: sa , no password)");
+        } catch (SQLException e) {
+            System.out.println("Database page not started: " + e.getMessage());
+        }
+    }
+
+    // ---------- Sample data (first run) ----------
+
+    private void addSampleData() throws SQLException {
+        addUser("304930", "abc123", "Student", "Annur Najwa Maisarah", "najwa@student.uum.edu.my");
+        addUser("123456", "lect123", "Lecturer", "Dr. Nurul Huda Ahmad", "huda@uum.edu.my");
+
+        addSubject("STIW2014", "Web Application Development", "123456", "304930");
+        addSubject("STID1103", "Computer Applications", "123456", "304930");
+        addSubject("STID1013", "Programming I", "123456", "304930");
 
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
-        slots.add(new Slot("STIW2014", "123456", today.plusDays(1).toString(), "10:00", "10:30"));
-        slots.add(new Slot("STIW2014", "123456", today.plusDays(2).toString(), "14:00", "14:30"));
-        slots.add(new Slot("STIW2014", "123456", today.plusDays(3).toString(), "09:30", "10:00"));
-        slots.add(new Slot("STID1103", "123456", today.plusDays(1).toString(), "11:00", "11:30"));
+        addSlot("STIW2014", "123456", today.plusDays(1).toString(), "10:00", "10:30");
+        addSlot("STIW2014", "123456", today.plusDays(2).toString(), "14:00", "14:30");
+        addSlot("STIW2014", "123456", today.plusDays(3).toString(), "09:30", "10:00");
+        addSlot("STID1103", "123456", today.plusDays(1).toString(), "11:00", "11:30");
     }
 
-    private void addSubject(String code, String name, Lecturer lecturer, Student student) {
-        Subject subject = new Subject(code, name, lecturer.getId(), lecturer.getName());
-        subjects.add(subject);
-        lecturer.addSubject(subject);
-        student.addSubject(subject);
+    private void addUser(String id, String password, String role, String name, String email) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO portal_user (user_id, password_hash, role, full_name, email) VALUES (?, ?, ?, ?, ?)");
+        ps.setString(1, id);
+        ps.setString(2, User.hash(password));       // the real password is never saved
+        ps.setString(3, role);
+        ps.setString(4, name);
+        ps.setString(5, email);
+        ps.executeUpdate();
+        ps.close();
     }
 
-    public ArrayList<Slot> getSlots() {
-        return slots;
+    private void addSubject(String code, String name, String lecturerId, String studentId) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO subject (subject_code, subject_name, semester, lecturer_id) VALUES (?, ?, 'A261', ?)");
+        ps.setString(1, code);
+        ps.setString(2, name);
+        ps.setString(3, lecturerId);
+        ps.executeUpdate();
+        ps.close();
+
+        ps = con.prepareStatement(
+                "INSERT INTO enrolment (student_id, subject_code, semester) VALUES (?, ?, 'A261')");
+        ps.setString(1, studentId);
+        ps.setString(2, code);
+        ps.executeUpdate();
+        ps.close();
     }
 
-    public ArrayList<Booking> getBookings() {
-        return bookings;
-    }
+    // ---------- Users and subjects ----------
 
     public ArrayList<Session> getSessions() {
         return sessions;
     }
 
-    public User findUser(String id) {
-        for (User u : users) {
-            if (u.getId().equals(id)) {
-                return u;
+    public User findUser(String id) throws SQLException {
+        PreparedStatement ps = con.prepareStatement("SELECT * FROM portal_user WHERE user_id = ?");
+        ps.setString(1, id);
+        ResultSet rs = ps.executeQuery();
+        User user = null;
+        if (rs.next()) {
+            String hash = rs.getString("password_hash");
+            String name = rs.getString("full_name");
+            String email = rs.getString("email");
+            if (rs.getString("role").equals("Student")) {
+                user = new Student(id, hash, name, email);
+                loadSubjects(user, "SELECT subject_code FROM enrolment WHERE student_id = ? ORDER BY enrolment_id");
+            } else {
+                user = new Lecturer(id, hash, name, email);
+                loadSubjects(user, "SELECT subject_code FROM subject WHERE lecturer_id = ? ORDER BY subject_code");
             }
         }
-        return null;
+        ps.close();
+        return user;
     }
 
-    public Subject findSubject(String code) {
-        for (Subject s : subjects) {
-            if (s.getCode().equals(code)) {
-                return s;
-            }
+    private void loadSubjects(User user, String sql) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(sql);
+        ps.setString(1, user.getId());
+        ResultSet rs = ps.executeQuery();
+        while (rs.next()) {
+            user.addSubject(findSubject(rs.getString("subject_code")));
         }
-        return null;
+        ps.close();
     }
 
-    public Slot findSlot(int id) {
-        for (Slot s : slots) {
-            if (s.getId() == id) {
-                return s;
-            }
+    public Subject findSubject(String code) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "SELECT s.subject_name, s.lecturer_id, u.full_name FROM subject s "
+                + "JOIN portal_user u ON s.lecturer_id = u.user_id WHERE s.subject_code = ?");
+        ps.setString(1, code);
+        ResultSet rs = ps.executeQuery();
+        Subject subject = null;
+        if (rs.next()) {
+            subject = new Subject(code, rs.getString("subject_name"),
+                    rs.getString("lecturer_id"), rs.getString("full_name"));
         }
-        return null;
+        ps.close();
+        return subject;
     }
 
-    public Booking findBooking(int id) {
-        for (Booking b : bookings) {
-            if (b.getId() == id) {
-                return b;
-            }
+    // ---------- Slots ----------
+
+    public ArrayList<Slot> getSlots() throws SQLException {
+        PreparedStatement ps = con.prepareStatement("SELECT * FROM consultation_slot WHERE status <> 'Deleted'");
+        ResultSet rs = ps.executeQuery();
+        ArrayList<Slot> list = new ArrayList<>();
+        while (rs.next()) {
+            list.add(readSlot(rs));
         }
-        return null;
+        ps.close();
+        return list;
+    }
+
+    public Slot findSlot(int id) throws SQLException {
+        PreparedStatement ps = con.prepareStatement("SELECT * FROM consultation_slot WHERE slot_id = ?");
+        ps.setInt(1, id);
+        ResultSet rs = ps.executeQuery();
+        Slot slot = null;
+        if (rs.next()) {
+            slot = readSlot(rs);
+        }
+        ps.close();
+        return slot;
+    }
+
+    // Change one table row into one Slot object
+    private Slot readSlot(ResultSet rs) throws SQLException {
+        return new Slot(rs.getInt("slot_id"), rs.getString("subject_code"), rs.getString("lecturer_id"),
+                rs.getString("slot_date"),
+                rs.getString("start_time").substring(0, 5),         // 10:00:00 -> 10:00
+                rs.getString("end_time").substring(0, 5),
+                rs.getString("status"));
+    }
+
+    public void addSlot(String subjectCode, String lecturerId, String date, String start, String end)
+            throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "INSERT INTO consultation_slot (subject_code, lecturer_id, slot_date, start_time, end_time) "
+                + "VALUES (?, ?, ?, ?, ?)");
+        ps.setString(1, subjectCode);
+        ps.setString(2, lecturerId);
+        ps.setString(3, date);
+        ps.setString(4, start);
+        ps.setString(5, end);
+        ps.executeUpdate();
+        ps.close();
+    }
+
+    // The row is only marked Deleted, because old cancelled/rejected bookings still refer to it (foreign key)
+    public void deleteSlot(int id) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "UPDATE consultation_slot SET status = 'Deleted' WHERE slot_id = ? AND status = 'Available'");
+        ps.setInt(1, id);
+        ps.executeUpdate();
+        ps.close();
+    }
+
+    // ---------- Bookings (table: consultation) ----------
+
+    public ArrayList<Booking> getBookings() throws SQLException {
+        PreparedStatement ps = con.prepareStatement("SELECT * FROM consultation ORDER BY consultation_id");
+        ResultSet rs = ps.executeQuery();
+        ArrayList<Booking> list = new ArrayList<>();
+        while (rs.next()) {
+            list.add(readBooking(rs));
+        }
+        ps.close();
+        return list;
+    }
+
+    public Booking findBooking(int id) throws SQLException {
+        PreparedStatement ps = con.prepareStatement("SELECT * FROM consultation WHERE consultation_id = ?");
+        ps.setInt(1, id);
+        ResultSet rs = ps.executeQuery();
+        Booking booking = null;
+        if (rs.next()) {
+            booking = readBooking(rs);
+        }
+        ps.close();
+        return booking;
+    }
+
+    // Change one table row into one Booking object
+    private Booking readBooking(ResultSet rs) throws SQLException {
+        int id = rs.getInt("consultation_id");
+        String mode = rs.getString("consultation_type");
+        String note = rs.getString("location");
+        if (mode.equals("Online")) {
+            note = rs.getString("meeting_link");
+        }
+        return new Booking(id, findSlot(rs.getInt("slot_id")), findSubject(rs.getString("subject_code")),
+                (Student) findUser(rs.getString("student_id")), mode, rs.getString("group_mode"),
+                rs.getString("topic"), getMembers(id), rs.getString("status"), note,
+                rs.getString("rejection_reason"));
+    }
+
+    private ArrayList<GroupMember> getMembers(int bookingId) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
+                "SELECT * FROM group_member WHERE consultation_id = ? ORDER BY member_id");
+        ps.setInt(1, bookingId);
+        ResultSet rs = ps.executeQuery();
+        ArrayList<GroupMember> members = new ArrayList<>();
+        while (rs.next()) {
+            members.add(new GroupMember(rs.getString("member_name"), rs.getString("matric_no")));
+        }
+        ps.close();
+        return members;
+    }
+
+    // Save a new booking. Returns false if the slot is already booked (prevents double booking).
+    // Transaction: all SQL below succeeds together (commit) or nothing is saved (rollback).
+    public boolean addBooking(Booking b) throws SQLException {
+        con.setAutoCommit(false);
+        try {
+            // 1. Lock the slot. 0 rows changed means the slot is not Available any more.
+            PreparedStatement ps = con.prepareStatement(
+                    "UPDATE consultation_slot SET status = 'Booked' WHERE slot_id = ? AND status = 'Available'");
+            ps.setInt(1, b.getSlot().getId());
+            int rows = ps.executeUpdate();
+            ps.close();
+            if (rows == 0) {
+                con.rollback();
+                return false;
+            }
+
+            // 2. Save the booking and get the id made by AUTO_INCREMENT
+            ps = con.prepareStatement(
+                    "INSERT INTO consultation (slot_id, student_id, lecturer_id, subject_code, consultation_type, "
+                    + "group_mode, topic, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS);
+            ps.setInt(1, b.getSlot().getId());
+            ps.setString(2, b.getStudent().getId());
+            ps.setString(3, b.getSlot().getLecturerId());
+            ps.setString(4, b.getSlot().getSubjectCode());
+            ps.setString(5, b.getMeetingMode());
+            ps.setString(6, b.getGroupMode());
+            ps.setString(7, b.getTopic());
+            ps.setString(8, b.getStatus());
+            ps.executeUpdate();
+            ResultSet keys = ps.getGeneratedKeys();
+            keys.next();
+            b.setId(keys.getInt(1));
+            ps.close();
+
+            // 3. Save the group members
+            for (GroupMember m : b.getMembers()) {
+                ps = con.prepareStatement(
+                        "INSERT INTO group_member (consultation_id, member_name, matric_no) VALUES (?, ?, ?)");
+                ps.setInt(1, b.getId());
+                ps.setString(2, m.getName());
+                ps.setString(3, m.getMatricNo());
+                ps.executeUpdate();
+                ps.close();
+            }
+            con.commit();
+            return true;
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(true);
+        }
+    }
+
+    // Save the new status after cancel, approve, reject or complete (booking and its slot together)
+    public void updateBooking(Booking b) throws SQLException {
+        String noteColumn = "location";
+        if (b.getMeetingMode().equals("Online")) {
+            noteColumn = "meeting_link";
+        }
+        con.setAutoCommit(false);
+        try {
+            PreparedStatement ps = con.prepareStatement("UPDATE consultation SET status = ?, " + noteColumn
+                    + " = ?, rejection_reason = ? WHERE consultation_id = ?");
+            ps.setString(1, b.getStatus());
+            ps.setString(2, b.getNote());
+            ps.setString(3, b.getReason());
+            ps.setInt(4, b.getId());
+            ps.executeUpdate();
+            ps.close();
+
+            ps = con.prepareStatement("UPDATE consultation_slot SET status = ? WHERE slot_id = ?");
+            ps.setString(1, b.getSlot().getStatus());
+            ps.setInt(2, b.getSlot().getId());
+            ps.executeUpdate();
+            ps.close();
+            con.commit();
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(true);
+        }
     }
 }

@@ -1,11 +1,10 @@
--- Student Consultation Booking System (SCBS) - database design (MySQL)
--- NOTE: Working System Version 1 keeps data in memory (Java collections).
--- This script is the relational design (from the ER diagram) planned for Version 2.
-CREATE DATABASE IF NOT EXISTS scbs;
-USE scbs;
+-- Student Consultation Booking System (SCBS) - database tables
+-- Database.java runs this file every time the system starts. IF NOT EXISTS keeps the old data safe.
+-- The SQL works in H2 (used by the system) and in MySQL.
+-- To run it by hand in MySQL, first run: CREATE DATABASE scbs, then USE scbs
 
 -- PORTAL DATABASE (simulated Student Portal)
-CREATE TABLE portal_user (
+CREATE TABLE IF NOT EXISTS portal_user (
   user_id VARCHAR(20) PRIMARY KEY,
   password_hash VARCHAR(255) NOT NULL,
   role ENUM('Student','Lecturer') NOT NULL,
@@ -13,14 +12,14 @@ CREATE TABLE portal_user (
   email VARCHAR(100) NOT NULL,
   program_department VARCHAR(100)
 );
-CREATE TABLE subject (
+CREATE TABLE IF NOT EXISTS subject (
   subject_code VARCHAR(10) PRIMARY KEY,
   subject_name VARCHAR(100) NOT NULL,
   semester VARCHAR(10) NOT NULL,
   lecturer_id VARCHAR(20) NOT NULL,
   FOREIGN KEY (lecturer_id) REFERENCES portal_user(user_id)
 );
-CREATE TABLE enrolment (
+CREATE TABLE IF NOT EXISTS enrolment (
   enrolment_id INT AUTO_INCREMENT PRIMARY KEY,
   student_id VARCHAR(20) NOT NULL,
   subject_code VARCHAR(10) NOT NULL,
@@ -30,19 +29,19 @@ CREATE TABLE enrolment (
 );
 
 -- CONSULTATION DATABASE
-CREATE TABLE consultation_slot (
+CREATE TABLE IF NOT EXISTS consultation_slot (
   slot_id INT AUTO_INCREMENT PRIMARY KEY,
   lecturer_id VARCHAR(20) NOT NULL,
   subject_code VARCHAR(10) NOT NULL,
   slot_date DATE NOT NULL,
   start_time TIME NOT NULL,
   end_time TIME NOT NULL,
-  status ENUM('Available','Booked') NOT NULL DEFAULT 'Available',
+  status ENUM('Available','Booked','Deleted') NOT NULL DEFAULT 'Available',
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (lecturer_id) REFERENCES portal_user(user_id),
   FOREIGN KEY (subject_code) REFERENCES subject(subject_code)
 );
-CREATE TABLE consultation (
+CREATE TABLE IF NOT EXISTS consultation (
   consultation_id INT AUTO_INCREMENT PRIMARY KEY,
   slot_id INT NOT NULL,
   student_id VARCHAR(20) NOT NULL,
@@ -62,18 +61,10 @@ CREATE TABLE consultation (
   FOREIGN KEY (lecturer_id) REFERENCES portal_user(user_id),
   FOREIGN KEY (subject_code) REFERENCES subject(subject_code)
 );
-CREATE TABLE group_member (
+CREATE TABLE IF NOT EXISTS group_member (
   member_id INT AUTO_INCREMENT PRIMARY KEY,
   consultation_id INT NOT NULL,
   member_name VARCHAR(100) NOT NULL,
   matric_no VARCHAR(20),
   FOREIGN KEY (consultation_id) REFERENCES consultation(consultation_id)
 );
-
--- Booking without double booking (transaction + row lock, as in the sequence diagram)
--- START TRANSACTION;
---   SELECT status FROM consultation_slot WHERE slot_id = ? FOR UPDATE;
---   -- if status = 'Available':
---   INSERT INTO consultation (slot_id, student_id, lecturer_id, subject_code, consultation_type, group_mode, topic) VALUES (...);
---   UPDATE consultation_slot SET status = 'Booked' WHERE slot_id = ?;
--- COMMIT;   -- otherwise ROLLBACK and show "This consultation slot is no longer available."

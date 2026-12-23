@@ -2,6 +2,7 @@ package booking;
 
 import common.AppException;
 import data.Database;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -22,7 +23,7 @@ public class BookingService {
 
 
 
-    public ArrayList<Slot> getSlots(User user, String code) throws AppException {
+    public ArrayList<Slot> getSlots(User user, String code) throws AppException, SQLException {
         Subject subject = db.findSubject(code);
         if (subject == null || !user.hasSubject(code)) {
             throw new AppException(403, "Not your subject.");
@@ -38,7 +39,7 @@ public class BookingService {
     }
 
     public void createSlot(Lecturer lecturer, String subjectCode, String date, String start, String end)
-            throws AppException {
+            throws AppException, SQLException {
         if (!lecturer.canManage(subjectCode)) {
             throw new AppException(403, "You do not teach this subject.");
         }
@@ -65,21 +66,21 @@ public class BookingService {
                 throw new AppException(409, "This slot overlaps with one of your existing slots.");
             }
         }
-        db.getSlots().add(new Slot(subjectCode, lecturer.getId(), date, start, end));
+        db.addSlot(subjectCode, lecturer.getId(), date, start, end);
     }
 
-    public void deleteSlot(Lecturer lecturer, int slotId) throws AppException {
+    public void deleteSlot(Lecturer lecturer, int slotId) throws AppException, SQLException {
         Slot slot = db.findSlot(slotId);
         if (slot == null || !slot.getLecturerId().equals(lecturer.getId()) || !slot.isAvailable()) {
             throw new AppException(400, "Only unbooked slots can be deleted.");
         }
-        db.getSlots().remove(slot);
+        db.deleteSlot(slotId);
     }
 
 
 
     public Booking createBooking(Student student, int slotId, String meetingMode, String groupMode,
-                                 String topic, String membersText) throws AppException {
+                                 String topic, String membersText) throws AppException, SQLException {
         boolean modeOk = meetingMode.equals("FaceToFace") || meetingMode.equals("Online");
         boolean typeOk = groupMode.equals("Individual") || groupMode.equals("Group");
         if (!modeOk || !typeOk) {
@@ -88,6 +89,7 @@ public class BookingService {
         if (topic.isEmpty()) {
             throw new AppException(400, "Please state the topic of the consultation.");
         }
+        checkLength(topic, 255, "Topic");
         ArrayList<GroupMember> members = new ArrayList<>();
         if (groupMode.equals("Group")) {
             String[] lines = membersText.split("\n");              // one member per line: name, matric no
@@ -99,6 +101,8 @@ public class BookingService {
                     if (parts.length > 1) {
                         matric = parts[1].trim();
                     }
+                    checkLength(name, 100, "Member name");
+                    checkLength(matric, 20, "Matric no");
                     members.add(new GroupMember(name, matric));
                 }
             }
@@ -113,15 +117,16 @@ public class BookingService {
         if (!student.canBook(slot)) {                              // slot already Booked
             throw new AppException(409, "This consultation slot is no longer available.");
         }
-        slot.book();                                               // lock the slot
         Booking booking = new Booking(slot, db.findSubject(slot.getSubjectCode()), student,
                 meetingMode, groupMode, topic, members);
-        db.getBookings().add(booking);
+        if (!db.addBooking(booking)) {                             // someone else booked it first
+            throw new AppException(409, "This consultation slot is no longer available.");
+        }
         return booking;
     }
 
     // Bookings of the logged-in user, newest first. ownsBooking() is different for Student and Lecturer.
-    public ArrayList<Booking> getBookings(User user) {
+    public ArrayList<Booking> getBookings(User user) throws SQLException {
         ArrayList<Booking> list = new ArrayList<>();
         ArrayList<Booking> all = db.getBookings();
         for (int i = all.size() - 1; i >= 0; i--) {
@@ -132,24 +137,41 @@ public class BookingService {
         return list;
     }
 
-    public void cancel(User user, int id) throws AppException {
-        findOwnedBooking(user, id, "student").cancel();
+    public void cancel(User user, int id) throws AppException, SQLException {
+        Booking booking = findOwnedBooking(user, id, "student");
+        booking.cancel();
+        db.updateBooking(booking);
     }
 
-    public void approve(User user, int id, String note) throws AppException {
-        findOwnedBooking(user, id, "lecturer").approve(note);
+    public void approve(User user, int id, String note) throws AppException, SQLException {
+        checkLength(note, 255, "Text");
+        Booking booking = findOwnedBooking(user, id, "lecturer");
+        booking.approve(note);
+        db.updateBooking(booking);
     }
 
-    public void reject(User user, int id, String reason) throws AppException {
-        findOwnedBooking(user, id, "lecturer").reject(reason);
+    public void reject(User user, int id, String reason) throws AppException, SQLException {
+        checkLength(reason, 255, "Text");
+        Booking booking = findOwnedBooking(user, id, "lecturer");
+        booking.reject(reason);
+        db.updateBooking(booking);
     }
 
-    public void complete(User user, int id) throws AppException {
-        findOwnedBooking(user, id, "lecturer").complete();
+    public void complete(User user, int id) throws AppException, SQLException {
+        Booking booking = findOwnedBooking(user, id, "lecturer");
+        booking.complete();
+        db.updateBooking(booking);
+    }
+
+    // The text must fit in its database column (VARCHAR)
+    private void checkLength(String text, int max, String label) throws AppException {
+        if (text.length() > max) {
+            throw new AppException(400, label + " is too long (maximum " + max + " characters).");
+        }
     }
 
     // The booking must exist, belong to this user and the user must have the right role
-    private Booking findOwnedBooking(User user, int id, String role) throws AppException {
+    private Booking findOwnedBooking(User user, int id, String role) throws AppException, SQLException {
         Booking booking = db.findBooking(id);
         if (booking == null || !user.getRole().equals(role) || !user.ownsBooking(booking)) {
             throw new AppException(400, "This action is not allowed for this booking.");
