@@ -2,10 +2,10 @@ STIWK2014 Software Engineering,
 First Semester | Session 2026/2027 (A261)
 Group KACIP
 
-| Name                             | Matric |
-| Siti Zulaikha binti Haizam       | 312356 |
-| Annur Najwa Maisarah binti Anuar | 304930 |
-| Nurain Farisha binti Mohd Fadhil | 311075 |
+Group Member
+1. Siti Zulaikha binti Haizam [312356]
+2. Annur Najwa Maisarah binti Anuar [304930]
+3. Nurain Farisha binti Mohd Fadhil [311075]
 
 # Project Description 
 The Student Consultation Booking System is a web-based system designed to help students book consultation appointments with lecturers.
