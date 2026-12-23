@@ -1,0 +1,44 @@
+// Shared helpers: API calls, header, modal, router
+const $ = (s) => document.querySelector(s), app = $('#app');
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const IC = { book: 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z', grid: 'M3 3h7v7H3z|M14 3h7v7h-7z|M14 14h7v7h-7z|M3 14h7v7H3z', cal: 'M3 4h18v18H3z|M16 2v4M8 2v4M3 10h18', user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2|M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', lock: 'M3 11h18v11H3z|M7 11V7a5 5 0 0 1 10 0v4', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|M16 17l5-5-5-5M21 12H9', arr: 'M5 12h14M12 5l7 7-7 7', back: 'M19 12H5M12 19l-7-7 7-7', clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z|M12 6v6l4 2', info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z|M12 16v-4M12 8h.01', pin: 'M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z|M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', tick: 'M20 6L9 17l-5-5' };
+const I = (k, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k].split('|').map((d) => `<path d="${d}"/>`).join('')}</svg>`;
+const MODE = { FaceToFace: 'Face-to-Face', Online: 'Online' };
+const COL = { All: '#1b3382', Pending: '#c08a00', Approved: '#15803d', Rejected: '#b42318', Completed: '#2f5bd2', Cancelled: '#6b7280' };
+const pill = (s) => `<span class="pill ${s}">${s}</span>`;
+const fmtDate = (d) => new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+const t12 = (t) => { const h = +t.slice(0, 2); return String(h % 12 || 12).padStart(2, '0') + t.slice(2); };
+const range = (a, b) => `${t12(a)}–${t12(b)} ${+a.slice(0, 2) >= 12 ? 'PM' : 'AM'}`;
+let me = null, filter = 'All', cur = {};
+
+async function api(path, method = 'GET', body) {
+  let r, j;
+  try {
+    r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    j = await r.json();
+  } catch (e) { throw new Error('Cannot reach the Java server. Run "java Main.java" in the scbs-java folder, then open http://localhost:3000 (not Live Server).'); }
+  if (r.status === 401 && me) { me = null; loginView('Session expired. Please log in again.'); }
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+}
+const alertBox = (m, c = '') => `<div class="err ${c}" role="alert">${I(c ? 'tick' : 'info')}<span>${esc(m)}</span></div>`;
+const brand = `<div class="brand"><div class="mark">${I('book', 22)}</div><div><b>Consult</b><small>UUM STUDENT SERVICES</small></div></div>`;
+function topbar(active) {
+  if (!me) { $('#hd').innerHTML = `${brand}<span class="sp"></span><span class="row" style="color:var(--navy);font-weight:600">${I('lock')} Student Portal access</span>`; return; }
+  const tabs = me.role === 'student' ? [['dash', 'grid', 'Dashboard'], ['bookings', 'cal', 'My Bookings']] : [['slots', 'cal', 'My Slots'], ['requests', 'grid', 'Booking Requests']];
+  $('#hd').innerHTML = `${brand}<nav>${tabs.map(([k, i, t]) => `<a data-a="go" data-v="${k}" class="${active === k ? 'on' : ''}">${I(i, 16)} ${t}</a>`).join('')}</nav><span class="sp"></span><span class="chip"><span class="av">${I('user', 16)}</span>${esc(me.name)}</span><button data-a="logout">Logout ${I('out', 16)}</button>`;
+}
+function ask({ title, msg = '', label, ok = 'Confirm', keep = 'Keep', danger, input }) {
+  return new Promise((res) => {
+    const d = document.createElement('div'); d.className = 'ov';
+    d.innerHTML = `<div class="modal" role="dialog"><h2>${title}</h2><p class="mut">${msg}</p>${input ? `<label for="mi">${label}</label><input id="mi">` : ''}<div class="row end" style="margin-top:18px"><button id="mc">${keep}</button><button id="mo" class="${danger ? 'd2' : 'p'}">${ok}</button></div></div>`;
+    document.body.append(d); const mi = d.querySelector('#mi'); if (mi) mi.focus();
+    d.querySelector('#mc').onclick = () => { d.remove(); res(null); };
+    d.querySelector('#mo').onclick = () => { const v = mi ? mi.value.trim() : 'yes'; d.remove(); res(v); };
+  });
+}
+async function go(view, arg) {
+  try { if (!me) me = await api('/me'); ({ dash, subjectSlots, bookings, slots, requests }[view])(arg); }
+  catch (e) { me ? app.innerHTML = alertBox(e.message) : loginView(); }
+}
+
