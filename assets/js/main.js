@@ -18,11 +18,12 @@ async function handle(d) {
       case 'delSlot': { if (!await ask({ title: 'Delete this slot?', msg: 'Only unbooked slots can be deleted.', ok: 'Delete', danger: true })) return; try { await api(`/slots/${d.v}`, 'DELETE'); return slots({ t: 'Slot deleted.', c: 'okb' }); } catch (er) { return slots({ t: er.message }); } }
       case 'decide': {
         let text = '';
-        if (d.k === 'approve') { text = await ask({ title: 'Accept request', msg: 'Add a note for the student.', label: d.m === 'Online' ? 'Meeting link (e.g. Google Meet)' : 'Meeting location', input: true, ok: 'Accept', keep: 'Back' }); if (text === null) return; }
+        if (d.k === 'approve') { text = await ask({ title: 'Accept request', msg: d.m === 'Online' ? 'This is an Online consultation. Give the student a meeting link.' : 'This is a Face-to-Face consultation. Tell the student where to meet.', label: d.m === 'Online' ? 'Meeting link (e.g. https://meet.google.com/abc-defg-hij)' : 'Consultation location (e.g. Room 2.14, SOC)', input: true, ok: 'Accept', keep: 'Back' }); if (text === null) return; }
         if (d.k === 'reject') { text = await ask({ title: 'Reject request', msg: 'The slot will become available again.', label: 'Reason (optional)', input: true, ok: 'Reject', keep: 'Back', danger: true }); if (text === null) return; }
         // MODIFICATION 1: Completed is final, so ask the lecturer to confirm first
         if (d.k === 'complete' && !await ask({ title: 'Mark as completed?', msg: 'Do this only after the consultation has taken place. It cannot be changed back.', ok: 'Mark as completed', keep: 'Back' })) return;
-        try { await api(`/bookings/${d.v}/${d.k}`, 'POST', { text }); return requests(); } catch (er) { return requests(er.message); }
+        try { await api(`/bookings/${d.v}/${d.k}`, 'POST', { text }); return requests(); }
+        catch (er) { await requests(er.message); return scrollTo(0, 0); }     // MODIFICATION 3: go up so the lecturer sees the message
       }
     }
   } catch (er) { app.insertAdjacentHTML('afterbegin', alertBox(er.message)); }

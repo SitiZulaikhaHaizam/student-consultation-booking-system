@@ -4,6 +4,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const IC = { book: 'M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z', grid: 'M3 3h7v7H3z|M14 3h7v7h-7z|M14 14h7v7h-7z|M3 14h7v7H3z', cal: 'M3 4h18v18H3z|M16 2v4M8 2v4M3 10h18', user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2|M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', lock: 'M3 11h18v11H3z|M7 11V7a5 5 0 0 1 10 0v4', out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4|M16 17l5-5-5-5M21 12H9', arr: 'M5 12h14M12 5l7 7-7 7', back: 'M19 12H5M12 19l-7-7 7-7', clock: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z|M12 6v6l4 2', info: 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z|M12 16v-4M12 8h.01', pin: 'M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z|M12 7a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', tick: 'M20 6L9 17l-5-5' };
 const I = (k, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[k].split('|').map((d) => `<path d="${d}"/>`).join('')}</svg>`;
 const MODE = { FaceToFace: 'Face-to-Face', Online: 'Online' };
+// MODIFICATION 3 (Consultation Type): Online shows a link to click, Face-to-Face shows the location
+function meetInfo(b) {
+  if (!b.note) return '';
+  if (b.mode === 'FaceToFace') return `<div class="note">${I('pin', 15)}<span><b>Location:</b> ${esc(b.note)}</span></div>`;
+  const link = /^https?:\/\//.test(b.note) ? `<a href="${esc(b.note)}" target="_blank" rel="noopener">${esc(b.note)}</a>` : esc(b.note);
+  return `<div class="note">${I('arr', 15)}<span><b>Meeting link:</b> ${link}</span></div>`;
+}
 const COL = { All: '#1b3382', Pending: '#c08a00', Approved: '#15803d', Rejected: '#b42318', Completed: '#2f5bd2', Cancelled: '#6b7280' };
 const pill = (s) => `<span class="pill ${s}">${s}</span>`;
 // MODIFICATION 1 (Consultation Status): progress line on every booking, e.g. Pending > Approved > Completed

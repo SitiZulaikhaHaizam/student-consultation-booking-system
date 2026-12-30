@@ -124,11 +124,20 @@ public class Booking implements JsonSerializable {
     // Lecturer approves: only Pending. A location or meeting link is required.
     public void approve(String newNote) throws AppException {
         checkChange("Approved");
-        if (newNote.isEmpty()) {
-            throw new AppException(400, "Enter the location (Face-to-Face) or meeting link (Online).");
+        // MODIFICATION 3 (Consultation Type): Online needs a meeting link, Face-to-Face needs a location
+        if (meetingMode.equals("Online") && !isLink(newNote)) {
+            throw new AppException(400, "Enter a valid meeting link that starts with https://");
+        }
+        if (meetingMode.equals("FaceToFace") && newNote.isEmpty()) {
+            throw new AppException(400, "Enter the consultation location.");
         }
         status = "Approved";
         note = newNote;
+    }
+
+    // MODIFICATION 3: a link starts with https:// (or http://), has a website after it and has no space
+    private static boolean isLink(String text) {
+        return text.matches("https?://[^\\s/]+\\.\\S+");
     }
 
     // Lecturer rejects: only Pending. The slot becomes Available again.

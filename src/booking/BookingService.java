@@ -92,7 +92,7 @@ public class BookingService {
         boolean modeOk = meetingMode.equals("FaceToFace") || meetingMode.equals("Online");
         boolean typeOk = groupMode.equals("Individual") || groupMode.equals("Group");
         if (!modeOk || !typeOk) {
-            throw new AppException(400, "Choose consultation type and meeting mode.");
+            throw new AppException(400, "Choose the consultation type (Face-to-Face or Online) and session type.");
         }
         if (topic.isEmpty()) {
             throw new AppException(400, "Please state the topic of the consultation.");
