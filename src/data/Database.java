@@ -16,12 +16,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import lecturer.Lecturer;
-import notification.Notification;
 import org.h2.tools.Server;
 import student.Student;
 
@@ -42,13 +39,10 @@ public class Database {
     public Database(Path root) throws SQLException, IOException {
         con = DriverManager.getConnection(URL, USER, PASSWORD);
 
-        // Create the 7 tables (only if they do not exist yet)
+        // Create the 6 tables (only if they do not exist yet)
         String script = Files.readString(root.resolve("database/database.sql"));
         Statement st = con.createStatement();
         st.execute(script);
-        // A database from the older version has an email column and no is_read column
-        st.execute("ALTER TABLE notification DROP COLUMN IF EXISTS email_status");
-        st.execute("ALTER TABLE notification ADD COLUMN IF NOT EXISTS is_read BOOLEAN DEFAULT FALSE NOT NULL");
         st.close();
 
         if (findUser("304930") == null) {       // first run only: the tables are still empty
@@ -298,55 +292,6 @@ public class Database {
         } finally {
             con.setAutoCommit(true);
         }
-    }
-
-    // ---------- Notifications ----------
-
-    public void addNotification(String userId, int bookingId, String type, String title, String message)
-            throws SQLException {
-        PreparedStatement ps = con.prepareStatement("INSERT INTO notification (user_id, consultation_id, type, "
-                + "subject, message, created_at) VALUES (?, ?, ?, ?, ?, ?)");
-        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur"));
-        ps.setString(1, userId);
-        ps.setInt(2, bookingId);
-        ps.setString(3, type);
-        ps.setString(4, title);
-        ps.setString(5, message);
-        ps.setString(6, now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")));
-        ps.executeUpdate();
-        ps.close();
-    }
-
-    // Notifications of one user, newest first
-    public ArrayList<Notification> getNotifications(String userId) throws SQLException {
-        PreparedStatement ps = con.prepareStatement(
-                "SELECT * FROM notification WHERE user_id = ? ORDER BY notification_id DESC");
-        ps.setString(1, userId);
-        ResultSet rs = ps.executeQuery();
-        ArrayList<Notification> list = new ArrayList<>();
-        while (rs.next()) {
-            list.add(new Notification(rs.getInt("notification_id"), rs.getString("type"), rs.getString("subject"),
-                    rs.getString("message"), rs.getBoolean("is_read"), rs.getString("created_at")));
-        }
-        ps.close();
-        return list;
-    }
-
-    public void markNotificationsRead(String userId) throws SQLException {
-        PreparedStatement ps = con.prepareStatement("UPDATE notification SET is_read = TRUE WHERE user_id = ?");
-        ps.setString(1, userId);
-        ps.executeUpdate();
-        ps.close();
-    }
-
-    // true if this booking already has a reminder
-    public boolean hasReminder(int bookingId) throws SQLException {
-        PreparedStatement ps = con.prepareStatement(
-                "SELECT notification_id FROM notification WHERE consultation_id = ? AND type = 'Reminder'");
-        ps.setInt(1, bookingId);
-        boolean found = ps.executeQuery().next();
-        ps.close();
-        return found;
     }
 
     // ---------- Bookings (table: consultation) ----------

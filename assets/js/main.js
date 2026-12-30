@@ -1,5 +1,5 @@
 // ---------- events ----------
-document.addEventListener('click', (e) => { const t = e.target.closest('[data-a]'); if (!e.target.closest('#nw')) closeNotes(); if (t) handle(t.dataset); });
+document.addEventListener('click', (e) => { const t = e.target.closest('[data-a]'); if (t) handle(t.dataset); });
 async function handle(d) {
   try {
     switch (d.a) {
@@ -8,7 +8,6 @@ async function handle(d) {
       case 'book': return book(d.v);
       case 'submitBook': return submitBook();
       case 'addMember': return addMember();
-      case 'notes': return toggleNotes();
       case 'filter': filter = d.v; return bookings();
       case 'rfilter': filter = d.v; return requests();     // MODIFICATION 4
       case 'logout': await api('/logout', 'POST'); return loginView();

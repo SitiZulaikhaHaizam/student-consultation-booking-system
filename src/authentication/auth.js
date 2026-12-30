@@ -1,7 +1,6 @@
 // ---------- login (student + lecturer) ----------
 function loginView(msg) {
-  me = null; notes = []; topbar();
-  document.querySelectorAll('.ov').forEach((d) => d.remove());     // close any open form after an automatic logout
+  me = null; topbar();
   app.innerHTML = `<section class="hero"><div class="hl"><span class="tag">${I('book', 14)} STUDENT CONSULTATIONS</span><h1>Good questions.<br>Better conversations.</h1><p>Make time to meet your lecturers, get feedback and move forward with confidence.</p><b class="sem">${I('cal', 14)} SEMESTER 1 / 2026-2027</b></div>
   <form class="hr" id="lf" autocomplete="off"><span class="eye">Student Portal</span><h1>Welcome back</h1><p class="mut" style="margin:0">Login with your Student Portal account</p>
   <label for="id">Student ID / Staff ID</label><div class="iw">${I('user')}<input id="id" placeholder="Enter your matric number or staff ID"></div>
