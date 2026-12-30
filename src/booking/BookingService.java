@@ -10,6 +10,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import lecturer.Lecturer;
+import notification.NotificationService;
 import authentication.User;
 import student.Student;
 
@@ -19,9 +20,11 @@ public class BookingService {
     private static final String SLOT_TAKEN = "This consultation slot is no longer available.";
 
     private Database db;
+    private NotificationService notifications;
 
-    public BookingService(Database db) {
+    public BookingService(Database db, NotificationService notifications) {
         this.db = db;
+        this.notifications = notifications;
     }
 
 
@@ -161,6 +164,7 @@ public class BookingService {
         if (!db.addBooking(booking)) {
             throw new AppException(409, SLOT_TAKEN);
         }
+        notifications.bookingCreated(booking);
         return booking;
     }
 
@@ -180,6 +184,7 @@ public class BookingService {
         Booking booking = findOwnedBooking(user, id, "student");
         booking.cancel();
         db.updateBooking(booking);
+        notifications.cancelledByStudent(booking);
     }
 
     public void approve(User user, int id, String note) throws AppException, SQLException {
@@ -187,6 +192,7 @@ public class BookingService {
         Booking booking = findOwnedBooking(user, id, "lecturer");
         booking.approve(note);
         db.updateBooking(booking);
+        notifications.bookingApproved(booking);
     }
 
     public void reject(User user, int id, String reason) throws AppException, SQLException {
@@ -194,12 +200,14 @@ public class BookingService {
         Booking booking = findOwnedBooking(user, id, "lecturer");
         booking.reject(reason);
         db.updateBooking(booking);
+        notifications.bookingRejected(booking);
     }
 
     public void complete(User user, int id) throws AppException, SQLException {
         Booking booking = findOwnedBooking(user, id, "lecturer");
         booking.complete();
         db.updateBooking(booking);
+        notifications.bookingCompleted(booking);
     }
 
     // The text must fit in its database column (VARCHAR)
