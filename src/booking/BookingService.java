@@ -180,11 +180,19 @@ public class BookingService {
         return list;
     }
 
-    public void cancel(User user, int id) throws AppException, SQLException {
-        Booking booking = findOwnedBooking(user, id, "student");
-        booking.cancel();
-        db.updateBooking(booking);
-        notifications.cancelledByStudent(booking);
+    // Both users can cancel. The lecturer must give a reason.
+    public void cancel(User user, int id, String reason) throws AppException, SQLException {
+        Booking booking = findOwnedBooking(user, id, user.getRole());
+        if (user.getRole().equals("lecturer")) {
+            checkLength(reason, 255, "Text");
+            booking.cancelByLecturer(reason);
+            db.updateBooking(booking);
+            notifications.cancelledByLecturer(booking);
+        } else {
+            booking.cancel();
+            db.updateBooking(booking);
+            notifications.cancelledByStudent(booking);
+        }
     }
 
     public void approve(User user, int id, String note) throws AppException, SQLException {

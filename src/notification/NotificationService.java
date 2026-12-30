@@ -65,6 +65,12 @@ public class NotificationService implements Runnable {
                 + ". The slot is available again.");
     }
 
+    public void cancelledByLecturer(Booking b) {
+        toStudents(b, "Cancelled", "Consultation cancelled by lecturer", "Please book another slot.");
+        toLecturer(b, "Cancelled", "You cancelled a consultation", "With " + b.getStudent().getName()
+                + ". The slot is closed.");
+    }
+
     private void toLecturer(Booking b, String type, String title, String text) {
         save(b.getSlot().getLecturerId(), b, type, title, text);
     }

@@ -19,8 +19,8 @@ async function bookings() {
   <div><h2 style="margin-bottom:12px">${filter === 'All' ? 'All bookings' : filter}</h2>${findBar('Subject, lecturer or topic')}<div id="list"></div></div></div>`;
   // MODIFICATION 4: only the list is drawn again while the user is searching
   const show = () => $('#list').innerHTML = all.filter((b) => (filter === 'All' || b.status === filter) && matchFind(b)).map((b) => `<div class="card" style="padding:16px 18px"><div class="row"><div class="sp1"><b style="font-size:15px">${esc(b.subject)} · ${esc(b.subjectName)}</b><div class="mut">${esc(b.lecturerName)}</div></div>${pill(b.status)}</div>
-  <div class="row mut" style="margin-top:8px;gap:16px"><span class="row">${I('cal', 14)} ${fmtDate(b.date)}</span><span class="row">${I('clock', 14)} ${range(b.start, b.end)}</span><span class="row">${I('user', 14)} ${b.type} · ${MODE[b.mode]}</span><span class="sp1"></span>${['Pending', 'Approved'].includes(b.status) ? `<button data-a="cancel" data-v="${b.id}">Cancel booking</button>` : ''}</div>${steps(b.status)}
-  ${b.status === 'Approved' ? meetInfo(b) : ''}${b.status === 'Rejected' && b.reason ? `<div class="err">${I('info', 15)} Reason: ${esc(b.reason)}</div>` : ''}</div>`).join('') || findEmpty('No bookings here yet.');
+  <div class="row mut" style="margin-top:8px;gap:16px"><span class="row">${I('cal', 14)} ${fmtDate(b.date)}</span><span class="row">${I('clock', 14)} ${range(b.start, b.end)}</span><span class="row">${I('user', 14)} ${b.type} · ${MODE[b.mode]}</span><span class="sp1"></span>${b.canCancel ? `<button data-a="cancel" data-v="${b.id}">Cancel booking</button>` : ''}</div>${steps(b.status)}
+  ${b.status === 'Approved' ? meetInfo(b) : ''}${b.reason ? `<div class="err">${I('info', 15)} ${b.status === 'Cancelled' ? 'Cancelled by lecturer. ' : ''}Reason: ${esc(b.reason)}</div>` : ''}</div>`).join('') || findEmpty('No bookings here yet.');
   onFind(show); show();
 }
 

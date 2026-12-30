@@ -60,8 +60,13 @@ public class Slot implements JsonSerializable, Comparable<Slot> {
 
     // MODIFICATION 2 (Prevent Double Booking): true if the start time has passed (Malaysia time)
     public boolean hasStarted() {
+        return startsWithin(0);
+    }
+
+    // true if the slot starts in the given number of hours or less, or has already started
+    public boolean startsWithin(int hours) {
         LocalDateTime start = LocalDateTime.parse(date + "T" + startTime);
-        return !start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")));
+        return !start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")).plusHours(hours));
     }
 
     public void book() {
@@ -70,6 +75,11 @@ public class Slot implements JsonSerializable, Comparable<Slot> {
 
     public void release() {
         status = "Available";
+    }
+
+    // Closed by the lecturer. It is not shown to students any more.
+    public void close() {
+        status = "Deleted";
     }
 
     // true if the given time range overlaps with this slot (same date)

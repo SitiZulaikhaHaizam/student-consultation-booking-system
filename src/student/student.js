@@ -1,8 +1,16 @@
 // ---------- student ----------
-function dash() {
-  topbar('dash');
+// The next Approved consultation that has not ended yet, or undefined
+function nextBooking(all) {
+  const now = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16);      // Malaysia time
+  const list = all.filter((b) => b.status === 'Approved' && `${b.date}T${b.end}` > now);
+  return list.sort((a, b) => `${a.date}T${a.start}`.localeCompare(`${b.date}T${b.start}`))[0];
+}
+async function dash() {
+  topbar('dash'); const n = nextBooking(await api('/bookings'));
   app.innerHTML = `<div class="banner"><small>${me.program ? esc(me.program.toUpperCase()) + ' · ' : ''}ACADEMIC SESSION 2026-2027</small><h1>Hello, ${esc(me.name.split(' ')[0])}</h1><p>Book a consultation with a lecturer from one of your enrolled subjects.</p></div>
-  <h2 style="font-size:24px">My Subjects (Semester 1)</h2><p class="mut" style="margin:0 0 14px">Choose a subject to see consultation times.</p>
+  <h2 style="font-size:24px;margin-bottom:12px">Next Consultation</h2>${n ? `<div class="card" id="next"><div class="row"><b class="sp1" style="font-size:15px">${esc(n.subject)} · ${esc(n.subjectName)}</b>${pill(n.status)}</div>
+  <div class="row mut" style="margin-top:8px;gap:16px"><span class="row">${I('cal', 14)} ${fmtDate(n.date)}</span><span class="row">${I('clock', 14)} ${range(n.start, n.end)}</span><span class="row">${I('user', 14)} ${esc(n.lecturerName)} · ${MODE[n.mode]}</span></div>${meetInfo(n)}</div>` : '<div class="card mut" id="next">No approved consultation coming up.</div>'}
+  <h2 style="font-size:24px;margin-top:22px">My Subjects (Semester 1)</h2><p class="mut" style="margin:0 0 14px">Choose a subject to see consultation times.</p>
   <div class="grid">${me.subjects.map((s) => `<div class="card"><div class="row"><span class="tile">${I('book')}</span><span class="sp1"></span><span class="code">${esc(s.code)}</span></div><h2 style="margin-top:14px">${esc(s.name)}</h2><p class="mut row" style="margin:6px 0 16px">${I('user', 15)} ${esc(s.lecturer)}</p><button class="w" data-a="slots" data-v="${esc(s.code)}">View Slots ${I('arr', 15)}</button></div>`).join('')}</div>
   <div class="info"><span>${I('cal')}</span><div class="sp1"><b>Looking for an existing request?</b><div class="mut">Track updates and find meeting details in My Bookings.</div></div><button data-a="go" data-v="bookings">My Bookings ${I('arr', 15)}</button></div>`;
 }

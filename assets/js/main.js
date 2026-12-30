@@ -24,6 +24,7 @@ async function handle(d) {
       case 'decide': {
         let text = '';
         if (d.k === 'approve') { text = await ask({ title: 'Accept request', msg: d.m === 'Online' ? 'This is an Online consultation. Give the student a meeting link.' : 'This is a Face-to-Face consultation. Tell the student where to meet.', label: d.m === 'Online' ? 'Meeting link (e.g. https://meet.google.com/abc-defg-hij)' : 'Consultation location (e.g. Room 2.14, SOC)', input: true, ok: 'Accept', keep: 'Back' }); if (text === null) return; }
+        if (d.k === 'cancel') { text = await ask({ title: 'Cancel this consultation?', msg: 'The student will be notified. This slot will be closed.', label: 'Reason', input: true, ok: 'Cancel consultation', keep: 'Back', danger: true }); if (text === null) return; }
         if (d.k === 'reject') { text = await ask({ title: 'Reject request', msg: 'The slot will become available again.', label: 'Reason (optional)', input: true, ok: 'Reject', keep: 'Back', danger: true }); if (text === null) return; }
         // MODIFICATION 1: Completed is final, so ask the lecturer to confirm first
         if (d.k === 'complete' && !await ask({ title: 'Mark as completed?', msg: 'Do this only after the consultation has taken place. It cannot be changed back.', ok: 'Mark as completed', keep: 'Back' })) return;

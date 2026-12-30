@@ -7,6 +7,9 @@ import java.util.ArrayList;
 import student.Student;
 
 public class Booking implements JsonSerializable {
+    // An approved consultation can be cancelled until this many hours before it starts
+    private static final int CANCEL_HOURS = 2;
+
     private int id;
     private Slot slot;                          // the booked slot
     private Subject subject;
@@ -16,7 +19,7 @@ public class Booking implements JsonSerializable {
     private String topic;
     private String status;
     private String note;                        // location or meeting link (set by lecturer)
-    private String reason;                      // rejection reason
+    private String reason;                      // reason for reject, or for cancel by the lecturer
     private ArrayList<GroupMember> members;
 
     // New booking made by a student. The id is set after the database saves it.
@@ -118,9 +121,38 @@ public class Booking implements JsonSerializable {
         }
     }
 
+    // A Pending request can be cancelled at any time. An Approved one has a time limit.
+    public boolean canCancel() {
+        return status.equals("Pending") || (status.equals("Approved") && !slot.startsWithin(CANCEL_HOURS));
+    }
+
+    private void checkCancelTime() throws AppException {
+        if (!canCancel()) {
+            throw new AppException(400, "An approved consultation can only be cancelled at least " + CANCEL_HOURS
+                    + " hours before it starts.");
+        }
+    }
+
+    // Lecturer cancels: only Approved, and a reason is required.
+    // The slot is closed (not Available), because the lecturer cannot attend at that time.
+    public void cancelByLecturer(String newReason) throws AppException {
+        checkChange("Cancelled");
+        if (status.equals("Pending")) {
+            throw new AppException(400, "This booking is still Pending. Reject it instead.");
+        }
+        checkCancelTime();
+        if (newReason.isEmpty()) {
+            throw new AppException(400, "Enter a reason for the cancellation.");
+        }
+        status = "Cancelled";
+        reason = newReason;
+        slot.close();
+    }
+
     // Student cancels: only Pending or Approved. The slot becomes Available again.
     public void cancel() throws AppException {
         checkChange("Cancelled");
+        checkCancelTime();
         status = "Cancelled";
         slot.release();
     }
@@ -167,6 +199,7 @@ public class Booking implements JsonSerializable {
                 + ",\"type\":" + Json.quote(groupMode)
                 + ",\"topic\":" + Json.quote(topic)
                 + ",\"status\":" + Json.quote(status)
+                + ",\"canCancel\":" + canCancel()
                 + ",\"note\":" + Json.quote(note)
                 + ",\"reason\":" + Json.quote(reason)
                 + ",\"date\":" + Json.quote(slot.getDate())

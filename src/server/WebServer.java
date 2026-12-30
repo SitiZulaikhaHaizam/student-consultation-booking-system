@@ -169,7 +169,7 @@ public class WebServer implements HttpHandler {
 
     private String doAction(User me, int id, String action, String text) throws AppException, SQLException {
         if (action.equals("cancel")) {
-            bookingService.cancel(me, id);
+            bookingService.cancel(me, id, text);
         } else if (action.equals("approve")) {
             bookingService.approve(me, id, text);
         } else if (action.equals("reject")) {
