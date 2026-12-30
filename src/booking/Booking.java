@@ -60,6 +60,10 @@ public class Booking implements JsonSerializable {
         return slot;
     }
 
+    public Subject getSubject() {
+        return subject;
+    }
+
     public Student getStudent() {
         return student;
     }

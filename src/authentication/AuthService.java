@@ -8,6 +8,9 @@ import java.util.ArrayList;
 
 // Login, logout and checking who is logged in.
 public class AuthService {
+    // Automatic logout after this time without any activity
+    private static final int IDLE_MINUTES = 30;
+
     private Database db;
     private SecureRandom random = new SecureRandom();
 
@@ -39,9 +42,18 @@ public class AuthService {
     }
 
     // Find the user of a session cookie. No session means HTTP 401.
-    public User getUser(String token) throws AppException {
+    // active = true: the user did something, so the 30 minutes start again.
+    public User getUser(String token, boolean active) throws AppException {
         for (Session s : db.getSessions()) {
             if (s.getToken().equals(token)) {
+                if (s.isIdle(IDLE_MINUTES)) {
+                    logout(token);
+                    throw new AppException(401, "You were logged out after " + IDLE_MINUTES
+                            + " minutes of inactivity. Please log in again.");
+                }
+                if (active) {
+                    s.touch();
+                }
                 return s.getUser();
             }
         }

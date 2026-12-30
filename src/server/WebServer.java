@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import lecturer.Lecturer;
+import notification.NotificationService;
 import student.Student;
 
 // The web server. It implements HttpHandler (interface): handle() is called for every request from the browser.
@@ -24,11 +25,15 @@ import student.Student;
 public class WebServer implements HttpHandler {
     private AuthService auth;
     private BookingService bookingService;
+    private NotificationService notificationService;
+    private Database db;
     private Path root;                        
 
     public WebServer(Database db) {
         auth = new AuthService(db);
-        bookingService = new BookingService(db);
+        this.db = db;
+        notificationService = new NotificationService(db);
+        bookingService = new BookingService(db, notificationService);
         root = findRoot();
     }
 
@@ -50,6 +55,7 @@ public class WebServer implements HttpHandler {
             HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
             server.createContext("/", this);
             server.start();
+            notificationService.start();            // reminders in the background
             System.out.println("Running at http://localhost:" + port);
             System.out.println("Project folder: " + root);
             System.out.println("Student : 304930 / abc123");
@@ -71,7 +77,9 @@ public class WebServer implements HttpHandler {
         int status = 200;
         String out;
         try {
-            out = route(ex, ex.getRequestMethod(), path.substring(5).split("/"), body);
+            synchronized (db) {                          // the reminder thread uses the same database connection
+                out = route(ex, ex.getRequestMethod(), path.substring(5).split("/"), body);
+            }
         } catch (AppException e) {                       // expected problems: wrong password, slot taken, ...
             status = e.getStatus();
             out = Json.error(e.getMessage());
@@ -107,13 +115,22 @@ public class WebServer implements HttpHandler {
             return Json.ok();
         }
 
-        User me = auth.getUser(getToken(ex));            
+        // The page checks for new notifications by itself, so that request does not count as user activity
+        boolean checking = name.equals("notifications") && method.equals("GET");
+        User me = auth.getUser(getToken(ex), !checking);            
 
         if (name.equals("me")) {
             return me.toJson();
         }
         if (name.equals("subjects") && p.length == 3) {                       // GET /api/subjects/{code}/slots
             return Json.array(bookingService.getSlots(me, p[1]));
+        }
+        if (name.equals("notifications") && method.equals("POST")) {          // POST /api/notifications: all read
+            notificationService.markAsRead(me);
+            return Json.ok();
+        }
+        if (name.equals("notifications")) {                                   // GET /api/notifications
+            return Json.array(notificationService.getNotifications(me));
         }
         if (name.equals("slots")) {                                           // lecturer only
             auth.requireRole(me, "lecturer");

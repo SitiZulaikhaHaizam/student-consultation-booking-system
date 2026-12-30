@@ -68,3 +68,15 @@ CREATE TABLE IF NOT EXISTS group_member (
   matric_no VARCHAR(20),
   FOREIGN KEY (consultation_id) REFERENCES consultation(consultation_id)
 );
+CREATE TABLE IF NOT EXISTS notification (
+  notification_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id VARCHAR(20) NOT NULL,
+  consultation_id INT NOT NULL,
+  type ENUM('New','Approved','Rejected','Completed','Cancelled','Reminder') NOT NULL,
+  subject VARCHAR(150) NOT NULL,
+  message VARCHAR(2000) NOT NULL,
+  is_read BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at VARCHAR(16) NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES portal_user(user_id),
+  FOREIGN KEY (consultation_id) REFERENCES consultation(consultation_id)
+);
