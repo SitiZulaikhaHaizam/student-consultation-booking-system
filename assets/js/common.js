@@ -6,6 +6,14 @@ const I = (k, s = 17) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fi
 const MODE = { FaceToFace: 'Face-to-Face', Online: 'Online' };
 const COL = { All: '#1b3382', Pending: '#c08a00', Approved: '#15803d', Rejected: '#b42318', Completed: '#2f5bd2', Cancelled: '#6b7280' };
 const pill = (s) => `<span class="pill ${s}">${s}</span>`;
+// MODIFICATION 1 (Consultation Status): progress line on every booking, e.g. Pending > Approved > Completed
+function steps(status) {
+  let list = ['Pending', 'Approved', 'Completed'];
+  if (status === 'Rejected') list = ['Pending', 'Rejected'];
+  if (status === 'Cancelled') list = ['Cancelled'];
+  const now = list.indexOf(status);
+  return `<div class="steps">${list.map((s, i) => `<span class="${i <= now ? 'done ' + s : ''}">${s}</span>`).join('<i></i>')}</div>`;
+}
 const fmtDate = (d) => new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
 const t12 = (t) => { const h = +t.slice(0, 2); return String(h % 12 || 12).padStart(2, '0') + t.slice(2); };
 const range = (a, b) => `${t12(a)}–${t12(b)} ${+a.slice(0, 2) >= 12 ? 'PM' : 'AM'}`;

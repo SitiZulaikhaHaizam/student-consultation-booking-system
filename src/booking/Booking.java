@@ -92,24 +92,38 @@ public class Booking implements JsonSerializable {
         return members;
     }
 
-    private static AppException notAllowed() {
-        return new AppException(400, "This action is not allowed for this booking.");
+    // MODIFICATION 1 (Consultation Status): all status rules are in this one method.
+    //   Pending  -> Approved, Rejected or Cancelled
+    //   Approved -> Completed or Cancelled
+    //   Rejected, Completed and Cancelled are final, so they cannot change any more.
+    public boolean canChangeTo(String newStatus) {
+        if (status.equals("Pending")) {
+            return newStatus.equals("Approved") || newStatus.equals("Rejected") || newStatus.equals("Cancelled");
+        }
+        if (status.equals("Approved")) {
+            return newStatus.equals("Completed") || newStatus.equals("Cancelled");
+        }
+        return false;
+    }
+
+    // MODIFICATION 1: stop a wrong status change and tell the user why
+    private void checkChange(String newStatus) throws AppException {
+        if (!canChangeTo(newStatus)) {
+            throw new AppException(400, "This booking is already " + status + ". It cannot be changed to "
+                    + newStatus + ".");
+        }
     }
 
     // Student cancels: only Pending or Approved. The slot becomes Available again.
     public void cancel() throws AppException {
-        if (!status.equals("Pending") && !status.equals("Approved")) {
-            throw notAllowed();
-        }
+        checkChange("Cancelled");
         status = "Cancelled";
         slot.release();
     }
 
     // Lecturer approves: only Pending. A location or meeting link is required.
     public void approve(String newNote) throws AppException {
-        if (!status.equals("Pending")) {
-            throw notAllowed();
-        }
+        checkChange("Approved");
         if (newNote.isEmpty()) {
             throw new AppException(400, "Enter the location (Face-to-Face) or meeting link (Online).");
         }
@@ -119,9 +133,7 @@ public class Booking implements JsonSerializable {
 
     // Lecturer rejects: only Pending. The slot becomes Available again.
     public void reject(String newReason) throws AppException {
-        if (!status.equals("Pending")) {
-            throw notAllowed();
-        }
+        checkChange("Rejected");
         status = "Rejected";
         reason = newReason;
         slot.release();
@@ -129,9 +141,7 @@ public class Booking implements JsonSerializable {
 
     // Lecturer completes: only Approved.
     public void complete() throws AppException {
-        if (!status.equals("Approved")) {
-            throw notAllowed();
-        }
+        checkChange("Completed");
         status = "Completed";
     }
 
