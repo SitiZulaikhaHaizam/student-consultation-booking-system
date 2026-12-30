@@ -10,12 +10,15 @@ async function handle(d) {
       case 'addMember': return addMember();
       case 'filter': filter = d.v; return bookings();
       case 'rfilter': filter = d.v; return requests();     // MODIFICATION 4
-      case 'fill': { const [i, p] = d.v.split('|'); $('#id').value = i; $('#pw').value = p; return; }
       case 'logout': await api('/logout', 'POST'); return loginView();
       case 'cancel': { if (!await ask({ title: 'Cancel this booking?', msg: 'The slot will be released for other students.', ok: 'Cancel booking', keep: 'Keep booking', danger: true })) return; await api(`/bookings/${d.v}/cancel`, 'POST', {}); return bookings(); }
       case 'createSlot':
         try { cur.lsub = $('#sub').value; await api('/slots', 'POST', { subject: cur.lsub, date: $('#dt').value, start: $('#st').value, end: $('#et').value }); return slots({ t: 'Slot created.', c: 'okb' }); }
         catch (er) { return slots({ t: er.message }); }
+      case 'editSlot': {
+        const s = cur.lslots.find((x) => x.id == d.v), v = await editForm(s); if (!v) return;
+        try { await api(`/slots/${s.id}`, 'PUT', v); return slots({ t: 'Slot updated.', c: 'okb' }); } catch (er) { return slots({ t: er.message }); }
+      }
       case 'delSlot': { if (!await ask({ title: 'Delete this slot?', msg: 'Only unbooked slots can be deleted.', ok: 'Delete', danger: true })) return; try { await api(`/slots/${d.v}`, 'DELETE'); return slots({ t: 'Slot deleted.', c: 'okb' }); } catch (er) { return slots({ t: er.message }); } }
       case 'decide': {
         let text = '';
@@ -27,7 +30,7 @@ async function handle(d) {
         catch (er) { await requests(er.message); return scrollTo(0, 0); }     // MODIFICATION 3: go up so the lecturer sees the message
       }
     }
-  } catch (er) { app.insertAdjacentHTML('afterbegin', alertBox(er.message)); }
+  } catch (er) { if (me) app.insertAdjacentHTML('afterbegin', alertBox(er.message)); }
 }
 api('/me').then((u) => { me = u; go(me.role === 'student' ? 'dash' : 'slots'); }).catch(() => loginView());
 

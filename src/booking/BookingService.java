@@ -46,6 +46,26 @@ public class BookingService {
         if (!lecturer.canManage(subjectCode)) {
             throw new AppException(403, "You do not teach this subject.");
         }
+        checkSlotTime(lecturer, 0, date, start, end);
+        db.addSlot(subjectCode, lecturer.getId(), date, start, end);
+    }
+
+    // Lecturer changes the date or time of an own slot. Only a slot that is not booked can be edited.
+    public void editSlot(Lecturer lecturer, int slotId, String date, String start, String end)
+            throws AppException, SQLException {
+        Slot slot = db.findSlot(slotId);
+        if (slot == null || !slot.getLecturerId().equals(lecturer.getId()) || !slot.isAvailable()) {
+            throw new AppException(400, "Only unbooked slots can be edited.");
+        }
+        checkSlotTime(lecturer, slotId, date, start, end);
+        if (!db.replaceSlot(slot, date, start, end)) {
+            throw new AppException(400, "Only unbooked slots can be edited.");
+        }
+    }
+
+    // Rules for the date and time, used by create and edit. editId is the slot being edited (0 = new slot).
+    private void checkSlotTime(Lecturer lecturer, int editId, String date, String start, String end)
+            throws AppException, SQLException {
         LocalDate slotDate;
         try {
             slotDate = LocalDate.parse(date);
@@ -70,11 +90,10 @@ public class BookingService {
             throw new AppException(400, "Start time has already passed.");
         }
         for (Slot s : db.getSlots()) {
-            if (s.getLecturerId().equals(lecturer.getId()) && s.overlaps(date, start, end)) {
+            if (s.getId() != editId && s.getLecturerId().equals(lecturer.getId()) && s.overlaps(date, start, end)) {
                 throw new AppException(409, "This slot overlaps with one of your existing slots.");
             }
         }
-        db.addSlot(subjectCode, lecturer.getId(), date, start, end);
     }
 
     public void deleteSlot(Lecturer lecturer, int slotId) throws AppException, SQLException {
@@ -119,8 +138,11 @@ public class BookingService {
             }
         }
         Slot slot = db.findSlot(slotId);
-        if (slot == null || !student.hasSubject(slot.getSubjectCode())) {
+        if (slot == null) {
             throw new AppException(400, "Invalid slot.");
+        }
+        if (!student.hasSubject(slot.getSubjectCode())) {          // only subjects the student is enrolled in
+            throw new AppException(403, "You are not enrolled in this subject.");
         }
         // MODIFICATION 2, check 1: the slot is already Booked or its time has passed
         if (!student.canBook(slot)) {

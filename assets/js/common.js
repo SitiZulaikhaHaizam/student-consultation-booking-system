@@ -23,7 +23,8 @@ function steps(status) {
 }
 const fmtDate = (d) => new Date(d + 'T00:00').toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
 const t12 = (t) => { const h = +t.slice(0, 2); return String(h % 12 || 12).padStart(2, '0') + t.slice(2); };
-const range = (a, b) => `${t12(a)}–${t12(b)} ${+a.slice(0, 2) >= 12 ? 'PM' : 'AM'}`;
+const ap = (t) => +t.slice(0, 2) >= 12 ? 'PM' : 'AM', time12 = (t) => `${t12(t)} ${ap(t)}`;
+const range = (a, b) => ap(a) === ap(b) ? `${t12(a)}–${time12(b)}` : `${time12(a)}–${time12(b)}`;
 let me = null, filter = 'All', cur = {};
 
 // MODIFICATION 4 (Improve an Existing Function): search and date filter for the consultation list.
@@ -55,7 +56,7 @@ async function api(path, method = 'GET', body) {
   try {
     r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
     j = await r.json();
-  } catch (e) { throw new Error('Cannot reach the Java server. Run "java Main.java" in the scbs-java folder, then open http://localhost:3000 (not Live Server).'); }
+  } catch (e) { throw new Error('Cannot reach the server. Run src/Main.java again, then open http://localhost:3000 (not Live Server).'); }
   if (r.status === 401 && me) { me = null; loginView('Session expired. Please log in again.'); }
   if (!r.ok) throw new Error(j.error || 'Something went wrong.');
   return j;
@@ -77,7 +78,7 @@ function ask({ title, msg = '', label, ok = 'Confirm', keep = 'Keep', danger, in
   });
 }
 async function go(view, arg) {
-  try { if (!me) me = await api('/me'); ({ dash, subjectSlots, bookings, slots, requests }[view])(arg); }
-  catch (e) { me ? app.innerHTML = alertBox(e.message) : loginView(); }
+  try { if (!me) me = await api('/me'); await ({ dash, subjectSlots, bookings, slots, requests }[view])(arg); }
+  catch (e) { if (me) app.innerHTML = alertBox(e.message); else if (!$('#lf')) loginView(); }
 }
 

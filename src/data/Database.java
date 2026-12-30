@@ -51,6 +51,9 @@ public class Database {
         if (findUser("312356") == null) {       // MODIFICATION 2: also runs once on an old database
             addTestUsers();
         }
+        if (findUser("305512") == null) {       // also runs once on an old database
+            addAccountingUsers();
+        }
     }
 
     // Opens the H2 web page at http://localhost:8082 to view the tables
@@ -96,6 +99,28 @@ public class Database {
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
         addSlot("STIW2014", "123456", today.plusDays(4).toString(), "17:00", "17:30");
         addSlot("STIW2024", "654321", today.plusDays(4).toString(), "17:00", "17:30");
+    }
+
+    // A student and a lecturer from another programme, to show that a student can only see and book
+    // the subjects they are enrolled in.
+    private void addAccountingUsers() throws SQLException {
+        addUser("305512", "abc123", "Student", "Aina Sofea", "aina@student.uum.edu.my");
+        addUser("222333", "lect123", "Lecturer", "Dr. Farah Izzati", "farah@uum.edu.my");
+        addSubject("BKAL1013", "Business Accounting", "222333", "305512");
+        addSubject("BKAF1023", "Financial Accounting", "222333", "305512");
+
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
+        addSlot("BKAL1013", "222333", today.plusDays(1).toString(), "10:00", "10:30");
+        addSlot("BKAL1013", "222333", today.plusDays(2).toString(), "15:00", "15:30");
+        addSlot("BKAF1023", "222333", today.plusDays(3).toString(), "11:00", "11:30");
+
+        // Programme of every user: the accounting users, then everyone else
+        Statement st = con.createStatement();
+        st.executeUpdate("UPDATE portal_user SET program_department = 'Accounting' "
+                + "WHERE user_id IN ('305512', '222333')");
+        st.executeUpdate("UPDATE portal_user SET program_department = 'Information Technology' "
+                + "WHERE program_department IS NULL");
+        st.close();
     }
 
     private void addUser(String id, String password, String role, String name, String email) throws SQLException {
@@ -153,6 +178,9 @@ public class Database {
                 user = new Lecturer(id, hash, name, email);
                 loadSubjects(user, "SELECT subject_code FROM subject WHERE lecturer_id = ? ORDER BY subject_code");
             }
+        }
+        if (user != null && rs.getString("program_department") != null) {
+            user.setProgram(rs.getString("program_department"));
         }
         ps.close();
         return user;
@@ -238,6 +266,32 @@ public class Database {
         ps.setInt(1, id);
         ps.executeUpdate();
         ps.close();
+    }
+
+    // Edit slot: the old row is marked Deleted and a new row is added, both or nothing (transaction).
+    // Old cancelled/rejected bookings keep the old time, and a student who is still looking at the old time
+    // cannot book the new time by mistake. Returns false if the slot was booked in the meantime.
+    public boolean replaceSlot(Slot old, String date, String start, String end) throws SQLException {
+        con.setAutoCommit(false);
+        try {
+            PreparedStatement ps = con.prepareStatement(
+                    "UPDATE consultation_slot SET status = 'Deleted' WHERE slot_id = ? AND status = 'Available'");
+            ps.setInt(1, old.getId());
+            int rows = ps.executeUpdate();
+            ps.close();
+            if (rows == 0) {
+                con.rollback();
+                return false;
+            }
+            addSlot(old.getSubjectCode(), old.getLecturerId(), date, start, end);
+            con.commit();
+            return true;
+        } catch (SQLException e) {
+            con.rollback();
+            throw e;
+        } finally {
+            con.setAutoCommit(true);
+        }
     }
 
     // ---------- Bookings (table: consultation) ----------

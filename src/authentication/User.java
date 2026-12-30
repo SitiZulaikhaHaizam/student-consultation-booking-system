@@ -16,6 +16,7 @@ public abstract class User implements JsonSerializable {
     private String passwordHash;
     private String name;
     private String email;
+    private String program = "";        // programme (student) or department (lecturer)
     private ArrayList<Subject> subjects = new ArrayList<>();
 
     public User(String id, String passwordHash, String name, String email) {
@@ -35,6 +36,14 @@ public abstract class User implements JsonSerializable {
 
     public String getEmail() {
         return email;
+    }
+
+    public String getProgram() {
+        return program;
+    }
+
+    public void setProgram(String program) {
+        this.program = program;
     }
 
     public boolean checkPassword(String input) {
@@ -78,6 +87,6 @@ public abstract class User implements JsonSerializable {
     @Override
     public String toJson() {
         return "{\"id\":" + Json.quote(id) + ",\"name\":" + Json.quote(name) + ",\"role\":" + Json.quote(getRole())
-                + ",\"email\":" + Json.quote(email) + ",\"subjects\":" + Json.array(subjects) + "}";
+                + ",\"email\":" + Json.quote(email) + ",\"program\":" + Json.quote(program) + ",\"subjects\":" + Json.array(subjects) + "}";
     }
 }

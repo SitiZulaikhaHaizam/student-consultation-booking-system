@@ -1,7 +1,7 @@
 // ---------- student ----------
 function dash() {
   topbar('dash');
-  app.innerHTML = `<div class="banner"><small>ACADEMIC SESSION 2026-2027</small><h1>Hello, ${esc(me.name.split(' ')[0])}</h1><p>Book a consultation with a lecturer from one of your enrolled subjects.</p></div>
+  app.innerHTML = `<div class="banner"><small>${me.program ? esc(me.program.toUpperCase()) + ' · ' : ''}ACADEMIC SESSION 2026-2027</small><h1>Hello, ${esc(me.name.split(' ')[0])}</h1><p>Book a consultation with a lecturer from one of your enrolled subjects.</p></div>
   <h2 style="font-size:24px">My Subjects (Semester 1)</h2><p class="mut" style="margin:0 0 14px">Choose a subject to see consultation times.</p>
   <div class="grid">${me.subjects.map((s) => `<div class="card"><div class="row"><span class="tile">${I('book')}</span><span class="sp1"></span><span class="code">${esc(s.code)}</span></div><h2 style="margin-top:14px">${esc(s.name)}</h2><p class="mut row" style="margin:6px 0 16px">${I('user', 15)} ${esc(s.lecturer)}</p><button class="w" data-a="slots" data-v="${esc(s.code)}">View Slots ${I('arr', 15)}</button></div>`).join('')}</div>
   <div class="info"><span>${I('cal')}</span><div class="sp1"><b>Looking for an existing request?</b><div class="mut">Track updates and find meeting details in My Bookings.</div></div><button data-a="go" data-v="bookings">My Bookings ${I('arr', 15)}</button></div>`;

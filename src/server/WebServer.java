@@ -92,7 +92,12 @@ public class WebServer implements HttpHandler {
         String name = p[0];
 
         if (name.equals("login") && method.equals("POST")) {
-            Session session = auth.login(Json.read(body, "id"), Json.read(body, "password"));
+            Session session;
+            try {
+                session = auth.login(Json.read(body, "id"), Json.read(body, "password"));
+            } catch (SQLException e) {
+                throw new AppException(503, "The Student Portal is not responding. Please try again later.");
+            }
             ex.getResponseHeaders().add("Set-Cookie", "sid=" + session.getToken() + "; Path=/; HttpOnly");
             return session.getUser().toJson();
         }
@@ -118,7 +123,12 @@ public class WebServer implements HttpHandler {
                         Json.read(body, "start"), Json.read(body, "end"));
                 return Json.ok();
             }
-            if (p.length == 2) {                                              // DELETE /api/slots/{id}
+            if (p.length == 2 && method.equals("PUT")) {                      // PUT /api/slots/{id}
+                bookingService.editSlot(lecturer, toInt(p[1]), Json.read(body, "date"),
+                        Json.read(body, "start"), Json.read(body, "end"));
+                return Json.ok();
+            }
+            if (p.length == 2 && method.equals("DELETE")) {                   // DELETE /api/slots/{id}
                 bookingService.deleteSlot(lecturer, toInt(p[1]));
                 return Json.ok();
             }
