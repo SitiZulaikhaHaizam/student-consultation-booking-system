@@ -8,8 +8,9 @@ function dash() {
 }
 async function subjectSlots(code) {
   topbar('dash'); cur.sub = me.subjects.find((s) => s.code === code);
-  const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10);
-  cur.slots = (await api(`/subjects/${code}/slots`)).filter((s) => s.date >= today);
+  // MODIFICATION 2: hide slots that have already started (now = Malaysia time, e.g. 2026-12-28T14:30)
+  const now = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 16);
+  cur.slots = (await api(`/subjects/${code}/slots`)).filter((s) => `${s.date}T${s.start}` > now);
   app.innerHTML = `<a class="back" data-a="go" data-v="dash">${I('back', 15)} Back to dashboard</a><br><span class="code">${esc(code)}</span><h1 style="margin:8px 0 6px">${esc(cur.sub.name)}</h1><p class="mut row">${I('user', 15)} ${esc(cur.sub.lecturer)}</p>
   <div class="card" style="padding:0;overflow:hidden"><div class="row" style="padding:18px 20px"><div class="sp1"><h2>Available Slots</h2><span class="mut">Pick a time to request a consultation.</span></div></div>
   <table><tr><th>DATE</th><th>TIME (MYT)</th><th>STATUS</th><th>ACTION</th></tr>${cur.slots.map((s) => `<tr><td><b>${fmtDate(s.date)}</b></td><td>${range(s.start, s.end)}</td><td>${pill(s.status)}</td><td>${s.status === 'Available' ? `<button class="p" data-a="book" data-v="${s.id}">Book ${I('arr', 14)}</button>` : '<button disabled>Booked</button>'}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">No slots yet. Check again later.</td></tr>'}</table></div>
@@ -19,7 +20,7 @@ function book(id, err) {
   topbar('dash'); const s = cur.slots.find((x) => x.id == id); cur.slot = s; const un = !!err;
   const back = `data-a="slots" data-v="${esc(cur.sub.code)}"`;
   app.innerHTML = `<a class="back" ${back}>${I('back', 15)} Back to available slots</a><div class="eye">Book a consultation</div><h1 style="margin:4px 0 6px">${un ? 'Choose another slot' : 'Request a consultation'}</h1><p class="mut">${un ? "Return to the subject's schedule to continue your request." : 'Tell your lecturer how you would like to meet and what you want to discuss.'}</p>
-  ${un ? `<div class="err" style="justify-content:space-between">${I('info')}<span class="sp1"><b>${esc(err)}</b><br><span style="font-weight:400">Another student has booked it. Select a different time to continue.</span></span><button ${back}>Choose another slot</button></div>` : ''}
+  ${un ? `<div class="err" style="justify-content:space-between">${I('info')}<span class="sp1"><b>${esc(err)}</b><br><span style="font-weight:400">It has been booked or its time has passed. Select a different time to continue.</span></span><button ${back}>Choose another slot</button></div>` : ''}
   <div class="three"><div class="card"><h2>Consultation details</h2>
   <label>Consultation type</label><div class="opts"><label class="opt"><input type="radio" name="gm" value="Individual" checked> Individual</label><label class="opt"><input type="radio" name="gm" value="Group"> Group</label></div>
   <div id="mem" class="gm" hidden><small>Group members</small><div id="mrows"></div><button type="button" data-a="addMember">+ Add member</button></div>

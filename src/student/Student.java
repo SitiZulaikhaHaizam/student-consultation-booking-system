@@ -21,7 +21,8 @@ public class Student extends User {
         return booking.getStudent().getId().equals(getId());
     }
 
+    // MODIFICATION 2: a slot that is Booked or has already started cannot be booked
     public boolean canBook(Slot slot) {
-        return hasSubject(slot.getSubjectCode()) && slot.isAvailable();
+        return hasSubject(slot.getSubjectCode()) && slot.isAvailable() && !slot.hasStarted();
     }
 }

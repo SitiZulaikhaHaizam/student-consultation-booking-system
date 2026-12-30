@@ -15,6 +15,9 @@ import student.Student;
 
 
 public class BookingService {
+    // MODIFICATION 2 (Prevent Double Booking): one message, used by checks 1 and 3 in createBooking()
+    private static final String SLOT_TAKEN = "This consultation slot is no longer available.";
+
     private Database db;
 
     public BookingService(Database db) {
@@ -60,6 +63,11 @@ public class BookingService {
         }
         if (end.compareTo(start) <= 0) {
             throw new AppException(400, "End time must be after start time.");
+        }
+        // MODIFICATION 2: a slot earlier today can never be booked, so do not create it
+        LocalTime now = LocalTime.now(ZoneId.of("Asia/Kuala_Lumpur"));
+        if (slotDate.isEqual(today) && !LocalTime.parse(start).isAfter(now)) {
+            throw new AppException(400, "Start time has already passed.");
         }
         for (Slot s : db.getSlots()) {
             if (s.getLecturerId().equals(lecturer.getId()) && s.overlaps(date, start, end)) {
@@ -114,13 +122,22 @@ public class BookingService {
         if (slot == null || !student.hasSubject(slot.getSubjectCode())) {
             throw new AppException(400, "Invalid slot.");
         }
-        if (!student.canBook(slot)) {                              // slot already Booked
-            throw new AppException(409, "This consultation slot is no longer available.");
+        // MODIFICATION 2, check 1: the slot is already Booked or its time has passed
+        if (!student.canBook(slot)) {
+            throw new AppException(409, SLOT_TAKEN);
+        }
+        // MODIFICATION 2, check 2: a student cannot be in two consultations at the same time
+        for (Booking other : getBookings(student)) {
+            boolean active = other.getStatus().equals("Pending") || other.getStatus().equals("Approved");
+            if (active && other.getSlot().overlaps(slot.getDate(), slot.getStartTime(), slot.getEndTime())) {
+                throw new AppException(409, "You already have a consultation at this time.");
+            }
         }
         Booking booking = new Booking(slot, db.findSubject(slot.getSubjectCode()), student,
                 meetingMode, groupMode, topic, members);
-        if (!db.addBooking(booking)) {                             // someone else booked it first
-            throw new AppException(409, "This consultation slot is no longer available.");
+        // MODIFICATION 2, check 3: the database locks the slot. false means another student was faster.
+        if (!db.addBooking(booking)) {
+            throw new AppException(409, SLOT_TAKEN);
         }
         return booking;
     }

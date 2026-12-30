@@ -2,6 +2,8 @@ package booking;
 
 import common.Json;
 import common.JsonSerializable;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 public class Slot implements JsonSerializable, Comparable<Slot> {
     private int id;
@@ -54,6 +56,12 @@ public class Slot implements JsonSerializable, Comparable<Slot> {
 
     public boolean isAvailable() {
         return status.equals("Available");
+    }
+
+    // MODIFICATION 2 (Prevent Double Booking): true if the start time has passed (Malaysia time)
+    public boolean hasStarted() {
+        LocalDateTime start = LocalDateTime.parse(date + "T" + startTime);
+        return !start.isAfter(LocalDateTime.now(ZoneId.of("Asia/Kuala_Lumpur")));
     }
 
     public void book() {

@@ -48,6 +48,9 @@ public class Database {
         if (findUser("304930") == null) {       // first run only: the tables are still empty
             addSampleData();
         }
+        if (findUser("312356") == null) {       // MODIFICATION 2: also runs once on an old database
+            addTestUsers();
+        }
     }
 
     // Opens the H2 web page at http://localhost:8082 to view the tables
@@ -77,6 +80,24 @@ public class Database {
         addSlot("STID1103", "123456", today.plusDays(1).toString(), "11:00", "11:30");
     }
 
+    // MODIFICATION 2: more users, so that double booking can be tested with different students.
+    // The second lecturer has a slot at the same time as Dr. Nurul Huda, to test "already have a consultation".
+    private void addTestUsers() throws SQLException {
+        addUser("312356", "abc123", "Student", "Siti Zulaikha", "zulaikha@student.uum.edu.my");
+        addUser("311075", "abc123", "Student", "Nurain Farisha", "nurain@student.uum.edu.my");
+        addUser("654321", "lect123", "Lecturer", "Dr. Ahmad Faiz", "faiz@uum.edu.my");
+        addSubject("STIW2024", "Software Engineering", "654321", "304930");
+
+        String[] subjects = {"STIW2014", "STID1103", "STID1013", "STIW2024"};
+        for (String code : subjects) {
+            addEnrolment("312356", code);
+            addEnrolment("311075", code);
+        }
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kuala_Lumpur"));
+        addSlot("STIW2014", "123456", today.plusDays(4).toString(), "17:00", "17:30");
+        addSlot("STIW2024", "654321", today.plusDays(4).toString(), "17:00", "17:30");
+    }
+
     private void addUser(String id, String password, String role, String name, String email) throws SQLException {
         PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO portal_user (user_id, password_hash, role, full_name, email) VALUES (?, ?, ?, ?, ?)");
@@ -98,7 +119,11 @@ public class Database {
         ps.executeUpdate();
         ps.close();
 
-        ps = con.prepareStatement(
+        addEnrolment(studentId, code);
+    }
+
+    private void addEnrolment(String studentId, String code) throws SQLException {
+        PreparedStatement ps = con.prepareStatement(
                 "INSERT INTO enrolment (student_id, subject_code, semester) VALUES (?, ?, 'A261')");
         ps.setString(1, studentId);
         ps.setString(2, code);
