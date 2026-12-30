@@ -26,6 +26,30 @@ const t12 = (t) => { const h = +t.slice(0, 2); return String(h % 12 || 12).padSt
 const range = (a, b) => `${t12(a)}–${t12(b)} ${+a.slice(0, 2) >= 12 ? 'PM' : 'AM'}`;
 let me = null, filter = 'All', cur = {};
 
+// MODIFICATION 4 (Improve an Existing Function): search and date filter for the consultation list.
+// Used by My Bookings (student) and Booking Requests (lecturer).
+let find = { text: '', from: '', to: '' };
+function findBar(hint) {
+  return `<div class="card find"><div><label for="ft">Search</label><input id="ft" placeholder="${hint}" value="${esc(find.text)}"></div><div><label for="ff">From date</label><input id="ff" type="date" value="${find.from}"></div><div><label for="fd">To date</label><input id="fd" type="date" value="${find.to}"></div><button type="button" id="fc">Clear</button></div>`;
+}
+// Call show() again every time the user types or changes a date
+function onFind(show) {
+  const read = () => { find = { text: $('#ft').value, from: $('#ff').value, to: $('#fd').value }; show(); };
+  $('#ft').oninput = read; $('#ff').onchange = read; $('#fd').onchange = read;
+  $('#fc').onclick = () => { $('#ft').value = $('#ff').value = $('#fd').value = ''; read(); };
+}
+// true if the booking has every search word and its date is in the chosen range
+function matchFind(b) {
+  const all = [b.subject, b.subjectName, b.lecturerName, b.studentName, b.student, b.topic].join(' ').toLowerCase();
+  const words = find.text.toLowerCase().split(' ').filter((w) => w);
+  return words.every((w) => all.includes(w)) && (!find.from || b.date >= find.from) && (!find.to || b.date <= find.to);
+}
+// Message when nothing is found, or when the dates are the wrong way round
+function findEmpty(none) {
+  if (find.from && find.to && find.from > find.to) return alertBox('"From date" must be before "To date".');
+  return `<div class="card mut">${find.text || find.from || find.to ? 'No bookings match your search.' : none}</div>`;
+}
+
 async function api(path, method = 'GET', body) {
   let r, j;
   try {

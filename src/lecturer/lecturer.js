@@ -9,10 +9,15 @@ async function slots(msg) {
 }
 async function requests(msg) {
   topbar('requests'); const all = await api('/bookings'); const o = { Pending: 0, Approved: 1 }; all.sort((a, b) => (o[a.status] ?? 2) - (o[b.status] ?? 2));
+  // MODIFICATION 4: status buttons for the lecturer. Upcoming = Approved and the date has not passed.
+  const today = new Date(Date.now() + 8 * 36e5).toISOString().slice(0, 10), tabs = ['All', 'Pending', 'Approved', 'Upcoming', 'Completed', 'Rejected', 'Cancelled'];
+  const inTab = (b, tab) => tab === 'All' || b.status === tab || (tab === 'Upcoming' && b.status === 'Approved' && b.date >= today);
   app.innerHTML = `<div class="eye">Lecturer</div><h1 style="margin:4px 0 6px">Booking Requests</h1><p class="mut">Accept or reject requests, then mark finished consultations as completed.</p>${msg ? alertBox(msg) : ''}
-  ${all.map((b) => `<div class="card" style="padding:16px 18px"><div class="row"><div class="sp1"><b style="font-size:15px">${esc(b.subject)} · ${esc(b.subjectName)}</b><div class="mut">${esc(b.studentName)} (${esc(b.student)})</div></div>${pill(b.status)}</div>
+  <div class="tabs">${tabs.map((s) => `<button data-a="rfilter" data-v="${s}" class="${filter === s ? 'on' : ''}">${s} (${all.filter((b) => inTab(b, s)).length})</button>`).join('')}</div>${findBar('Student, matric no., subject or topic')}<div id="list"></div>`;
+  const show = () => $('#list').innerHTML = all.filter((b) => inTab(b, filter) && matchFind(b)).map((b) => `<div class="card" style="padding:16px 18px"><div class="row"><div class="sp1"><b style="font-size:15px">${esc(b.subject)} · ${esc(b.subjectName)}</b><div class="mut">${esc(b.studentName)} (${esc(b.student)})</div></div>${pill(b.status)}</div>
   <div class="row mut" style="margin-top:8px;gap:16px"><span class="row">${I('cal', 14)} ${fmtDate(b.date)}</span><span class="row">${I('clock', 14)} ${range(b.start, b.end)}</span><span class="row">${I('user', 14)} ${b.type} · ${MODE[b.mode]}</span></div><p style="margin:8px 0 0"><b>Topic:</b> ${esc(b.topic)}</p>${steps(b.status)}
   ${b.members.length ? `<p class="mut" style="margin:4px 0 0">Members: ${b.members.map((m) => esc(m.name + (m.matric ? ' (' + m.matric + ')' : ''))).join(', ')}</p>` : ''}${meetInfo(b)}${b.reason ? `<div class="err">Reason: ${esc(b.reason)}</div>` : ''}
-  <div class="row" style="margin-top:12px">${b.status === 'Pending' ? `<button class="p" data-a="decide" data-v="${b.id}" data-k="approve" data-m="${b.mode}">Accept</button><button class="d" data-a="decide" data-v="${b.id}" data-k="reject">Reject</button>` : ''}${b.status === 'Approved' ? `<button class="p" data-a="decide" data-v="${b.id}" data-k="complete">Mark as completed</button>` : ''}</div></div>`).join('') || '<div class="card mut">No booking requests yet.</div>'}`;
+  <div class="row" style="margin-top:12px">${b.status === 'Pending' ? `<button class="p" data-a="decide" data-v="${b.id}" data-k="approve" data-m="${b.mode}">Accept</button><button class="d" data-a="decide" data-v="${b.id}" data-k="reject">Reject</button>` : ''}${b.status === 'Approved' ? `<button class="p" data-a="decide" data-v="${b.id}" data-k="complete">Mark as completed</button>` : ''}</div></div>`).join('') || findEmpty('No booking requests here yet.');
+  onFind(show); show();
 }
 

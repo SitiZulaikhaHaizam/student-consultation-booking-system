@@ -3,12 +3,13 @@ document.addEventListener('click', (e) => { const t = e.target.closest('[data-a]
 async function handle(d) {
   try {
     switch (d.a) {
-      case 'go': filter = 'All'; return go(d.v);
+      case 'go': filter = 'All'; find = { text: '', from: '', to: '' }; return go(d.v);
       case 'slots': return go('subjectSlots', d.v);
       case 'book': return book(d.v);
       case 'submitBook': return submitBook();
       case 'addMember': return addMember();
       case 'filter': filter = d.v; return bookings();
+      case 'rfilter': filter = d.v; return requests();     // MODIFICATION 4
       case 'fill': { const [i, p] = d.v.split('|'); $('#id').value = i; $('#pw').value = p; return; }
       case 'logout': await api('/logout', 'POST'); return loginView();
       case 'cancel': { if (!await ask({ title: 'Cancel this booking?', msg: 'The slot will be released for other students.', ok: 'Cancel booking', keep: 'Keep booking', danger: true })) return; await api(`/bookings/${d.v}/cancel`, 'POST', {}); return bookings(); }
